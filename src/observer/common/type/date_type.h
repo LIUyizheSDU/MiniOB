@@ -19,7 +19,7 @@ See the Mulan PSL v2 for more details. */
 class DateType : public DataType
 {
 public:
-  DateType() : DataType(AttrType::DATE) {}
+  DateType() : DataType(AttrType::DATES) {}
   virtual ~DateType() {}
 
   int compare(const Value &left, const Value &right) const override;
