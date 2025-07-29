@@ -19,7 +19,15 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/sstream.h"
 #include "common/lang/string.h"
 #include "common/log/log.h"
+#include "common/type/date_type.h"
 
+int date_to_int(const string &data)
+{
+  int year  = stoi(data.substr(0, 4));
+  int month = stoi(data.substr(5, 2));
+  int day   = stoi(data.substr(8, 2));
+  return year * 10000 + month * 100 + day;
+}
 Value::Value(int val) { set_int(val); }
 
 Value::Value(float val) { set_float(val); }
@@ -125,6 +133,11 @@ void Value::set_data(char *data, int length)
       value_.bool_value_ = *(int *)data != 0;
       length_            = length;
     } break;
+    case AttrType::DATE: {
+      set_date(data, length);
+    } break;
+    
+
     default: {
       LOG_WARN("unknown data type: %d", attr_type_);
     } break;
@@ -174,7 +187,14 @@ void Value::set_string(const char *s, int len /*= 0*/)
     value_.pointer_value_[len] = '\0';
   }
 }
-
+void Value::set_date(const char *data, int length)
+{
+  string date_str(data, length);
+  reset();
+  attr_type_ = AttrType::DATE;
+  value_.int_value_ = date_to_int(date_str);
+  length_           = sizeof(value_.int_value_);
+}
 void Value::set_value(const Value &value)
 {
   switch (value.attr_type_) {
@@ -251,6 +271,9 @@ int Value::get_int() const
     case AttrType::BOOLEANS: {
       return (int)(value_.bool_value_);
     }
+    case AttrType::DATE: {
+      return (int)value_.int_value_;
+    }
     default: {
       LOG_WARN("unknown data type. type=%d", attr_type_);
       return 0;
@@ -278,6 +301,9 @@ float Value::get_float() const
     } break;
     case AttrType::BOOLEANS: {
       return float(value_.bool_value_);
+    } break;
+    case AttrType::DATE: {
+      return float(value_.int_value_) ; 
     } break;
     default: {
       LOG_WARN("unknown data type. type=%d", attr_type_);
@@ -319,6 +345,9 @@ bool Value::get_boolean() const
     } break;
     case AttrType::BOOLEANS: {
       return value_.bool_value_;
+    } break;
+    case AttrType::DATE: {
+      return value_.int_value_ != 0;
     } break;
     default: {
       LOG_WARN("unknown data type. type=%d", attr_type_);
