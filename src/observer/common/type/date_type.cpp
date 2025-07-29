@@ -122,7 +122,16 @@ RC DateType::set_value_from_str(Value &val, const string &data) const
 RC DateType::to_string(const Value &val, string &result) const
 {
   stringstream ss;
-  ss << val.value_.int_value_/10000 << "-" << (val.value_.int_value_/100)%100 << "-" << val.value_.int_value_%100;
+  string year = std::to_string(val.value_.int_value_/10000);
+  string month = std::to_string((val.value_.int_value_/100)%100);
+  string day = std::to_string(val.value_.int_value_%100);
+  if (month.length() == 1) {
+    month = "0" + month; // 前导0
+  }
+  if (day.length() == 1) {
+    day = "0" + day; // 前导0
+  }
+  ss << year << "-" << month << "-" << day;
   result = ss.str();
   return RC::SUCCESS;
 }
