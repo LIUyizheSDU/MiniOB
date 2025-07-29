@@ -15,47 +15,57 @@ See the Mulan PSL v2 for more details. */
 #include "common/value.h"
 bool check_date_format(const string &data)
 {
-  // data like xxxx-xx-xx
-  // date测试可能超过2038年2月，也可能小于1970年1月1号。注意处理非法的date输入（考虑date
-  // 类型的值的合法性，如考虑闰年的情况）
-  if (data.length() != 10 || data[4] != '-' || data[7] != '-') {
-    return false;
-  }
-  for (int i = 0; i < 10; ++i) {
-    if (i == 4 || i == 7) {
-      continue;
-    }
-    if (data[i] < '0' || data[i] > '9') {
-      return false;
-    }
-  }
-  // 这里可以添加更多的日期格式验证逻辑，比如检查月份和日期的有效性
-  // 例如，月份应该在1到12之间，日期应该在1到31之间，考虑闰年等情况
-  int year  = stoi(data.substr(0, 4));
-  int month = stoi(data.substr(5, 2));
-  int day   = stoi(data.substr(8, 2));
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
-    return false;
-  }
-  if (month == 2) {
-    // 检查闰年
-    if ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)) {
-      // 闰年，2月有29天
-      if (day > 29) {
+  // 检查基本格式：至少有一个数字-数字-数字的结构
+    size_t first_dash = data.find('-');
+    size_t second_dash = data.find('-', first_dash + 1);
+    
+    if (first_dash == string::npos || second_dash == string::npos ||
+        first_dash == 0 || second_dash == first_dash + 1 ||
+        second_dash == data.length() - 1) {
         return false;
-      }
-    } else {
-      // 平年，2月有28天
-      if (day > 28) {
-        return false;
-      }
     }
-  } else if ((month == 4 || month == 6 || month == 9 || month == 11) && day > 30) {
-    // 4月、6月、9月、11月只有30天
-    return false;
-  }
-  // 如果所有检查都通过，则认为日期格式正确
-  return true;
+    
+    // 检查各部分是否都是数字
+    for (size_t i = 0; i < data.length(); ++i) {
+        if (i != first_dash && i != second_dash && !isdigit(data[i])) {
+            return false;
+        }
+    }
+    
+    // 解析年、月、日
+    int year, month, day;
+    istringstream iss(data);
+    char dash1, dash2;
+    
+    if (!(iss >> year >> dash1 >> month >> dash2 >> day) || 
+        dash1 != '-' || dash2 != '-') {
+        return false;
+    }
+    
+    // 检查月份和日期的有效性
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+        return false;
+    }
+    
+    if (month == 2) {
+        // 检查闰年
+        if ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)) {
+            // 闰年，2月有29天
+            if (day > 29) {
+                return false;
+            }
+        } else {
+            // 平年，2月有28天
+            if (day > 28) {
+                return false;
+            }
+        }
+    } else if ((month == 4 || month == 6 || month == 9 || month == 11) && day > 30) {
+        // 4月、6月、9月、11月只有30天
+        return false;
+    }
+    
+    return true;
 }
 
 int DateType::compare(const Value &left, const Value &right) const

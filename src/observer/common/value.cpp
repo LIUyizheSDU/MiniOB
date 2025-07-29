@@ -23,10 +23,15 @@ See the Mulan PSL v2 for more details. */
 extern bool check_date_format(const string &data);
 int date_to_int(const string &data)
 {
-  printf("date_to_int: %s\n", data.c_str());
-  int year  = stoi(data.substr(0, 4));
-  int month = stoi(data.substr(5, 2));
-  int day   = stoi(data.substr(8, 2));
+  //printf("date_to_int: %s\n", data.c_str());
+  
+  // int year  = stoi(data.substr(0, 4));
+  // int month = stoi(data.substr(5, 2));
+  // int day   = stoi(data.substr(8, 2));
+  // return year * 10000 + month * 100 + day;
+  //考虑没有前导0的情况
+  int year,month,day;
+  sscanf(data.c_str(), "%d-%d-%d", &year, &month, &day);
   return year * 10000 + month * 100 + day;
 }
 Value::Value(int val) { set_int(val); }
