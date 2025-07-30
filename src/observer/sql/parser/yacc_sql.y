@@ -132,6 +132,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   vector<ConditionSqlNode> *                 condition_list;
   vector<RelAttrSqlNode> *                   rel_attr_list;
   vector<string> *                           relation_list;
+  SetValueSqlNode*                           set_value_list;
   vector<string> *                           key_list;
   char *                                     cstring;                             
   int                                        number;
@@ -162,6 +163,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <key_list>            primary_key
 %type <key_list>            attr_list
 %type <relation_list>       rel_list
+%type <set_value_list>      set_list
 %type <expression>          expression
 %type <expression_list>     expression_list
 %type <expression_list>     group_by
@@ -476,16 +478,23 @@ delete_stmt:    /*  delete 语句的语法解析树*/
     }
     ;
 update_stmt:      /*  update 语句的语法解析树*/
-    UPDATE ID SET ID EQ value where 
+    UPDATE ID SET ID EQ value set_list where 
     {
       $$ = new ParsedSqlNode(SCF_UPDATE);
-      $$->update.relation_name = $2;
-      $$->update.attribute_name = $4;
-      $$->update.value = *$6;
-      if ($7 != nullptr) {
-        $$->update.conditions.swap(*$7);
+      if($7!=nullptr)
+      {
+        $$->update.attribute_names.swap($7->attribute_names);
+        $$->update.values.swap($7->values);
         delete $7;
       }
+      $$->update.relation_name = $2;
+      $$->update.attribute_names.emplace_back($4);
+      $$->update.values.emplace_back(*$6);
+      if ($8 != nullptr) {
+        $$->update.conditions.swap(*$8);
+        delete $8;
+      }
+      delete $6;
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
@@ -607,7 +616,21 @@ rel_list:
       $$->insert($$->begin(), $1);
     }
     ;
-
+set_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | COMMA ID EQ value set_list{
+      if ($5 != nullptr) {
+        $$ = $5;
+      } else {
+        $$ = new SetValueSqlNode;
+      }
+      $$->attribute_names.push_back($2);
+      $$->values.push_back(*$4);
+      delete $4;
+    }
 where:
     /* empty */
     {

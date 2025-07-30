@@ -131,8 +131,8 @@ struct DeleteSqlNode
 struct UpdateSqlNode
 {
   string                   relation_name;   ///< Relation to update
-  string                   attribute_name;  ///< 更新的字段，仅支持一个字段
-  Value                    value;           ///< 更新的值，仅支持一个字段
+  vector<string>           attribute_names;  ///< 更新的字段，仅支持一个字段
+  vector<Value>            values;           ///< 更新的值，仅支持一个字段
   vector<ConditionSqlNode> conditions;
 };
 
@@ -262,6 +262,12 @@ struct ErrorSqlNode
   int    column;
 };
 
+struct SetValueSqlNode
+{
+  std::vector<std::string>      attribute_names;        
+  std::vector<Value>            values;      
+};
+
 /**
  * @brief 表示一个SQL语句的类型
  * @ingroup SQLParser
@@ -315,6 +321,8 @@ public:
   LoadDataSqlNode     load_data;
   ExplainSqlNode      explain;
   SetVariableSqlNode  set_variable;
+  SetValueSqlNode     set_value;  ///< 设置变量的值
+  
 
 public:
   ParsedSqlNode();
