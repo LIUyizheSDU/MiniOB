@@ -179,7 +179,7 @@ ComparisonExpr::~ComparisonExpr() {}
 RC ComparisonExpr::compare_value(const Value &left, const Value &right, bool &result) const
 {
   RC  rc         = RC::SUCCESS;
-  if(comp_ == CompOp::LIKE) {
+  if(comp_ == CompOp::LIKE_OP) {
     // Implement LIKE comparison logic here
     if(left.attr_type() != AttrType::CHARS || right.attr_type() != AttrType::CHARS) {
       LOG_WARN("LIKE operator only supports CHARS type");

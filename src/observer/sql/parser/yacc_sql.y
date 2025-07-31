@@ -715,7 +715,7 @@ comp_op:
     | LE { $$ = LESS_EQUAL; }
     | GE { $$ = GREAT_EQUAL; }
     | NE { $$ = NOT_EQUAL; }
-    | LK {$$ = LIKE;}
+    | LK {$$ = LIKE_OP;}
     ;
 
 // your code here
