@@ -136,7 +136,7 @@ ANALYZE                                 RETURN_TOKEN(ANALYZE);
 "<"                                     RETURN_TOKEN(LT);
 ">="                                    RETURN_TOKEN(GE);
 ">"                                     RETURN_TOKEN(GT);
-
+LIKE                                    RETURN_TOKEN(LK);
 "+" |
 "-" |
 "*" |

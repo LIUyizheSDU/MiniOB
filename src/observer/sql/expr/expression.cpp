@@ -18,6 +18,63 @@ See the Mulan PSL v2 for more details. */
 
 using namespace std;
 
+#include <string>
+using namespace std;
+
+bool is_like(const string& a, const string& b) {
+    int a_len = a.length();
+    int b_len = b.length();
+    int a_idx = 0, b_idx = 0;
+    int a_back = -1, b_back = -1; // 用于回溯的位置
+    
+    while (a_idx < a_len) {
+        if (b_idx < b_len) {
+            char b_char = b[b_idx];
+            
+            if (b_char == '%') {
+                // 记录回溯点
+                a_back = a_idx;
+                b_back = b_idx;
+                b_idx++;
+                continue;
+            } else if (b_char == '_') {
+                // 匹配一个非单引号字符
+                if (a[a_idx] != '\'') {
+                    a_idx++;
+                    b_idx++;
+                    continue;
+                }
+            } else {
+                // 精确匹配
+                if (a[a_idx] == b_char) {
+                    a_idx++;
+                    b_idx++;
+                    continue;
+                }
+            }
+        }
+        
+        // 不匹配时尝试回溯
+        if (b_back != -1) {
+            a_idx = a_back + 1;
+            b_idx = b_back;
+            a_back = a_idx;
+            continue;
+        }
+        
+        return false;
+    }
+    
+    // 处理b中剩余的%
+    while (b_idx < b_len && b[b_idx] == '%') {
+        b_idx++;
+    }
+    
+    return b_idx == b_len;
+}
+
+
+
 RC FieldExpr::get_value(const Tuple &tuple, Value &value) const
 {
   return tuple.find_cell(TupleCellSpec(table_name(), field_name()), value);
@@ -122,6 +179,16 @@ ComparisonExpr::~ComparisonExpr() {}
 RC ComparisonExpr::compare_value(const Value &left, const Value &right, bool &result) const
 {
   RC  rc         = RC::SUCCESS;
+  if(comp_ == CompOp::LIKE) {
+    // Implement LIKE comparison logic here
+    if(left.attr_type() != AttrType::CHARS || right.attr_type() != AttrType::CHARS) {
+      LOG_WARN("LIKE operator only supports CHARS type");
+      return RC::INVALID_ARGUMENT;
+    }
+    // For simplicity, we assume that the right side is a pattern and the left side is a string
+    result = is_like(left.get_string(), right.get_string());
+    return rc;
+  }
   int cmp_result = left.compare(right);
   result         = false;
   switch (comp_) {
