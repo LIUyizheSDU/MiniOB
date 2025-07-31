@@ -14,6 +14,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/index/bplus_tree_index.h"
 #include "storage/common/meta_util.h"
 #include "storage/db/db.h"
+#include "heap_table_engine.h"
 
 
 HeapTableEngine::~HeapTableEngine()
@@ -90,6 +91,20 @@ RC HeapTableEngine::delete_record(const Record &record)
   return rc;
 }
 
+RC HeapTableEngine::update_record(const Record &old_record, Record &new_record) { 
+    RC rc = RC::SUCCESS;
+    rc = HeapTableEngine::delete_record(old_record);
+    if (rc != RC::SUCCESS) {
+        LOG_ERROR("Failed to delete old record. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+        return rc;
+    }
+    rc = HeapTableEngine::insert_record(new_record);
+    if (rc != RC::SUCCESS) {
+        LOG_ERROR("Failed to insert new record. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+        return rc;
+    }
+    return rc;
+ }
 RC HeapTableEngine::get_record_scanner(RecordScanner *&scanner, Trx *trx, ReadWriteMode mode)
 {
   scanner = new HeapRecordScanner(table_, *data_buffer_pool_, trx, db_->log_handler(), mode, nullptr);

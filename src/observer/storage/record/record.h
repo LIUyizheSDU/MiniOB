@@ -243,6 +243,8 @@ public:
     return RC::SUCCESS;
   }
 
+  bool is_owner() const { return owner_; }
+
   char       *data() { return this->data_; }
   const char *data() const { return this->data_; }
   int         len() const { return this->len_; }

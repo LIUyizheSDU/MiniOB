@@ -26,6 +26,7 @@ class InsertStmt;
 class DeleteStmt;
 class ExplainStmt;
 class LogicalOperator;
+class UpdateStmt;
 
 class LogicalPlanGenerator
 {

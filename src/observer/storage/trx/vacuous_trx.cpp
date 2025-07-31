@@ -13,6 +13,7 @@ See the Mulan PSL v2 for more details. */
 //
 
 #include "storage/trx/vacuous_trx.h"
+#include "vacuous_trx.h"
 
 RC VacuousTrxKit::init() { return RC::SUCCESS; }
 
@@ -35,6 +36,7 @@ RC VacuousTrx::insert_record(Table *table, Record &record) { return table->inser
 RC VacuousTrx::delete_record(Table *table, Record &record) { return table->delete_record(record); }
 
 RC VacuousTrx::visit_record(Table *table, Record &record, ReadWriteMode) { return RC::SUCCESS; }
+RC VacuousTrx::update_record(Table *table, Record &old_record, Record &new_record) { return table->update_record(old_record, new_record); }
 
 RC VacuousTrx::start_if_need() { return RC::SUCCESS; }
 

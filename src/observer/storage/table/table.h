@@ -78,6 +78,19 @@ public:
    */
   RC make_record(int value_num, const Value *values, Record &record);
 
+
+  /**
+   * @brief 修改记录
+   * @details 根据给定的字段生成一个记录/行
+   * @param value_num 字段的个数
+   * @param values    每个字段的值
+   * @param attrs     每个字段的名称
+   * @param record    生成的记录数据
+   * @param old_record 原始记录数据
+   */
+  RC modify_record(int value_num, const Value *values, vector<string> &attrs, Record &record, const Record &old_record);
+
+
   /**
    * @brief 在当前的表中插入一条记录
    * @details 在表文件和索引中插入关联数据。这里只管在表中插入数据，不关心事务相关操作。
@@ -85,7 +98,7 @@ public:
    */
   RC insert_record(Record &record);
   RC delete_record(const Record &record);
-
+  RC update_record(const Record &old_record, Record &new_record);
   RC insert_record_with_trx(Record &record, Trx *trx);
   RC delete_record_with_trx(const Record &record, Trx *trx);
   RC update_record_with_trx(const Record &old_record, const Record &new_record, Trx *trx);
@@ -134,4 +147,5 @@ private:
   // RecordFileHandler *record_handler_   = nullptr;  /// 记录操作
   // vector<Index *>    indexes_;
   unique_ptr<TableEngine> engine_ = nullptr;
+
 };

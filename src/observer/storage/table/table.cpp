@@ -181,6 +181,11 @@ RC Table::insert_record(Record &record)
   return engine_->insert_record(record);
 }
 
+RC Table::update_record(const Record &old_record, Record &new_record)
+{
+  return engine_->update_record(old_record, new_record);
+}
+
 RC Table::visit_record(const RID &rid, function<bool(Record &)> visitor)
 {
   return engine_->visit_record(rid, visitor);
@@ -208,7 +213,47 @@ RC Table::get_record(const RID &rid, Record &record)
 const char *Table::name() const { return table_meta_.name(); }
 
 const TableMeta &Table::table_meta() const { return table_meta_; }
+RC Table::modify_record(int value_num, const Value *values,vector<string>& attrs,Record &record,const Record &old_record)
+{
+  RC rc = RC::SUCCESS;
+  // 检查字段类型是否一致
+  // if(!old_record.is_owner()) {
+  //   LOG_WARN("Old record must own the memory");
+  //   return RC::INTERNAL;
+  // }
+  int   record_size = table_meta_.record_size();
+  char *record_data = (char *)malloc(record_size);
+  record.set_data(record_data, record_size);
+  //memset(record_data, 0, record_size);
+  memcpy(record_data, old_record.data(), record_size);
+  // 复制所有字段的值
+  //const int normal_field_start_index = table_meta_.sys_field_num();
+  for (int i = 0; i < value_num && OB_SUCC(rc); i++) {
+    const FieldMeta *field = table_meta_.field(attrs[i].c_str());
+    const Value &    value = values[i];
+    if (field->type() != value.attr_type()) {
+      Value real_value;
+      rc = Value::cast_to(value, field->type(), real_value);
+      if (OB_FAIL(rc)) {
+        LOG_WARN("failed to cast value. table name:%s,field name:%s,value:%s ",
+            table_meta_.name(), field->name(), value.to_string().c_str());
+        break;
+      }
+      rc = set_value_to_record(record_data, real_value, field);
+    } else {
+      rc = set_value_to_record(record_data, value, field);
+    }
+      if (OB_FAIL(rc)) {
+      LOG_WARN("failed to make record. table name:%s", table_meta_.name());
+      free(record_data);
+      return rc;
+    }
+  }
+  record.set_data_owner(record_data, record_size);
+    
+  return rc;
 
+}
 RC Table::make_record(int value_num, const Value *values, Record &record)
 {
   RC rc = RC::SUCCESS;

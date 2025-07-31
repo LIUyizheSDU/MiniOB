@@ -47,17 +47,24 @@ RC UpdatePhysicalOperator::open(Trx *trx)
 
   child->close();
 
-  // 先收集记录再删除
-  // 记录的有效性由事务来保证，如果事务不保证删除的有效性，那说明此事务类型不支持并发控制，比如VacuousTrx
-  for (Record &record : records_) {
-  //  rc = trx_->delete_record(table_, record);
+  // return RC::UNIMPLEMENTED;
+  
+
+ for (Record &record : records_) {
+    Record new_record;
+    rc = table_->modify_record(static_cast<int>(values_.size()), values_.data(), attrs_, new_record, record);
     if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to delete record: %s", strrc(rc));
+      LOG_WARN("failed to modify record: %s", strrc(rc));
       return rc;
     }
-  }
+    rc = trx_->update_record(table_, record, new_record);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to update record: %s", strrc(rc));
+      return rc;
+    }
+ }
 
-  return RC::SUCCESS;
+  return RC::SUCCESS; 
 }
 
 RC UpdatePhysicalOperator::next()
