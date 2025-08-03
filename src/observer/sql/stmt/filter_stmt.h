@@ -19,27 +19,29 @@ See the Mulan PSL v2 for more details. */
 #include "sql/expr/expression.h"
 #include "sql/parser/parse_defs.h"
 #include "sql/stmt/stmt.h"
-
+#include "sql/expr/expression.h"
+#include "sql/parser/expression_binder.h"
 class Db;
 class Table;
 class FieldMeta;
 
 struct FilterObj
 {
-  bool  is_attr;
-  Field field;
-  Value value;
-
-  void init_attr(const Field &field)
+  unique_ptr<Expression> expr;  ///< 用于表达式的计算
+  unique_ptr<Expression> move_expr() { return std::move(expr); } 
+ 
+  void init_expr(unique_ptr<Expression> &&expr)
   {
-    is_attr     = true;
-    this->field = field;
+    this->expr = std::move(expr);
   }
-
-  void init_value(const Value &value)
+  
+  FilterObj& operator=(const FilterObj &other)
   {
-    is_attr     = false;
-    this->value = value;
+    if (this == &other) {
+      return *this;
+    }
+    expr = other.expr ? other.expr->copy() : nullptr;
+    return *this;
   }
 };
 
@@ -73,18 +75,26 @@ class FilterStmt
 {
 public:
   FilterStmt() = default;
-  virtual ~FilterStmt();
+ // virtual ~FilterStmt();
 
 public:
-  const vector<FilterUnit *> &filter_units() const { return filter_units_; }
+  const int filter_unit_count() const { return filter_units_.size(); }
+  unique_ptr<Expression> filter_unit(int index) const
+  {
+    if (index < 0 || index >= (int)filter_units_.size()) {
+      return nullptr;
+    }
+    return filter_units_[index]->copy();
+  }
 
 public:
   static RC create(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
-      const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt);
+      const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt,ExpressionBinder *binder=nullptr);
 
-  static RC create_filter_unit(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
-      const ConditionSqlNode &condition, FilterUnit *&filter_unit);
+  // static RC create_filter_unit(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
+  //     const ConditionSqlNode &condition, FilterUnit *&filter_unit);
 
 private:
-  vector<FilterUnit *> filter_units_;  // 默认当前都是AND关系
+  vector<unique_ptr<Expression>> filter_units_;  // 默认当前都是AND关系
+
 };

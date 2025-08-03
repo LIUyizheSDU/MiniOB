@@ -267,6 +267,9 @@ RC ExpressionBinder::bind_comparison_expression(
   }
 
   bound_expressions.emplace_back(std::move(expr));
+  if(left_expr->value_type()==AttrType::DATES && right_expr->value_type()==AttrType::CHARS) {
+    return RC::INVALID_ARGUMENT;
+  }
   return RC::SUCCESS;
 }
 
@@ -335,6 +338,14 @@ RC ExpressionBinder::bind_arithmetic_expression(
   }
 
   child_bound_expressions.clear();
+
+  if(arithmetic_expr->right() == nullptr) {
+    // 如果是单目运算符
+    ASSERT(arithmetic_expr->arithmetic_type() == ArithmeticExpr::Type::NEGATIVE,
+           "invalid arithmetic expression type: %d", static_cast<int>(arithmetic_expr->arithmetic_type()));
+    bound_expressions.emplace_back(std::move(expr));
+    return RC::SUCCESS;
+  }
   rc = bind_expression(right_expr, child_bound_expressions);
   if (OB_FAIL(rc)) {
     return rc;

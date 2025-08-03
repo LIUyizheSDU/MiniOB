@@ -70,8 +70,12 @@ bool check_date_format(const string &data)
 
 int DateType::compare(const Value &left, const Value &right) const
 {
-  ASSERT(left.attr_type() == AttrType::DATES, "left type is not date");
-  ASSERT(right.attr_type() == AttrType::DATES, "right type is not date");
+  // ASSERT(left.attr_type() == AttrType::DATES, "left type is not date");
+  // ASSERT(right.attr_type() == AttrType::DATES, "right type is not date");
+  if(left.attr_type() != AttrType::DATES || right.attr_type() != AttrType::DATES) {
+    LOG_WARN("compare error, left type: %d, right type: %d", (int)left.attr_type(), (int)right.attr_type());
+    return INT32_MAX;
+  }
   return common::compare_int((void *)&left.value_.int_value_, (void *)&right.value_.int_value_);
 }
 RC DateType::add(const Value &left, const Value &right, Value &result) const

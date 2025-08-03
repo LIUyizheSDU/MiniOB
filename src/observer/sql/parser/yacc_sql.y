@@ -194,9 +194,11 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 // commands should be a list but I use a single command instead
 %type <sql_node>            commands
 
+%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK
 %left '+' '-'
 %left '*' '/'
 %right UMINUS
+
 %%
 
 commands: command_wrapper opt_semicolon  //commands or sqls. parser starts here.
@@ -521,7 +523,7 @@ select_stmt:        /*  select 语句的语法解析树*/
       if ($6 != nullptr) {
         $$->selection.group_by.swap(*$6);
         delete $6;
-      }
+      } 
     }
     ;
 calc_stmt:
@@ -550,6 +552,7 @@ expression_list:
     }
     ;
 expression:
+   
     expression '+' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::ADD, $1, $3, sql_string, &@$);
     }
@@ -584,6 +587,10 @@ expression:
       $$ = new StarExpr();
     }
     // your code here
+     |expression comp_op expression {
+      $$ = new ComparisonExpr($2,std::unique_ptr<Expression>($1),std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
+    }
     ;
 
 rel_attr:
@@ -659,12 +666,13 @@ condition_list:
     }
     ;
 condition:
+/*
     rel_attr comp_op value
     {
       $$ = new ConditionSqlNode;
-      $$->left_is_attr = 1;
+      $$->left_type = 1;
       $$->left_attr = *$1;
-      $$->right_is_attr = 0;
+      $$->right_type = 0;
       $$->right_value = *$3;
       $$->comp = $2;
 
@@ -674,9 +682,9 @@ condition:
     | value comp_op value 
     {
       $$ = new ConditionSqlNode;
-      $$->left_is_attr = 0;
+      $$->left_type = 0;
       $$->left_value = *$1;
-      $$->right_is_attr = 0;
+      $$->right_type = 0;
       $$->right_value = *$3;
       $$->comp = $2;
 
@@ -686,9 +694,9 @@ condition:
     | rel_attr comp_op rel_attr
     {
       $$ = new ConditionSqlNode;
-      $$->left_is_attr = 1;
+      $$->left_type = 1;
       $$->left_attr = *$1;
-      $$->right_is_attr = 1;
+      $$->right_type = 1;
       $$->right_attr = *$3;
       $$->comp = $2;
 
@@ -698,15 +706,23 @@ condition:
     | value comp_op rel_attr
     {
       $$ = new ConditionSqlNode;
-      $$->left_is_attr = 0;
+      $$->left_type = 0;
       $$->left_value = *$1;
-      $$->right_is_attr = 1;
+      $$->right_type = 1;
       $$->right_attr = *$3;
       $$->comp = $2;
 
       delete $1;
       delete $3;
     }
+    | 
+    */
+    expression 
+    {
+      $$ = new ConditionSqlNode;
+      $$->expr = $1;
+    }
+
     ;
 
 comp_op:

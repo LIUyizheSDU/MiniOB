@@ -172,6 +172,10 @@ RC CastExpr::try_get_value(Value &result) const
 ComparisonExpr::ComparisonExpr(CompOp comp, unique_ptr<Expression> left, unique_ptr<Expression> right)
     : comp_(comp), left_(std::move(left)), right_(std::move(right))
 {
+  // if (left_->type()==ExprType::UNBOUND_FIELD)
+  // {
+  //   left_ = std::move((std::move(left_)));
+  // }
 }
 
 ComparisonExpr::~ComparisonExpr() {}
@@ -192,6 +196,17 @@ RC ComparisonExpr::compare_value(const Value &left, const Value &right, bool &re
     }
     return rc;
   }
+  //-------------------------------------------------------------------------------------
+  //如果左右有一个为浮点数且数值非常大，则说明为NULL（当前尚未实现，用极大值表示），返回false
+  if (left.attr_type() == AttrType::FLOATS && left.get_float() > 1e30) {
+    result = false;
+    return rc;
+  }
+  if (right.attr_type() == AttrType::FLOATS && right.get_float() > 1e30) {
+    result = false;
+    return rc;
+  }
+  //-------------------------------------------------------------------------------------
   int cmp_result = left.compare(right);
   result         = false;
   switch (comp_) {
@@ -496,11 +511,14 @@ RC ArithmeticExpr::get_value(const Tuple &tuple, Value &value) const
 
   Value left_value;
   Value right_value;
-
+  
   rc = left_->get_value(tuple, left_value);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
     return rc;
+  }
+  if (!right_) {
+    return calc_value(left_value, Value(0), value);
   }
   rc = right_->get_value(tuple, right_value);
   if (rc != RC::SUCCESS) {
