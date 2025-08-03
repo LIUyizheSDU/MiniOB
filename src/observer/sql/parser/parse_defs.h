@@ -69,6 +69,12 @@ struct ConditionSqlNode
   Expression* expr;  ///< left-hand side expression if left_is_attr = 2
 };
 
+struct JoinNodeList
+{
+  vector<string> relations;  ///< 表名列表
+  vector<ConditionSqlNode> conditions;
+};
+
 /**
  * @brief 描述一个select语句
  * @ingroup SQLParser

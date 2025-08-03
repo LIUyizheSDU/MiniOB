@@ -117,6 +117,8 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         NE
         LK
         NOT_LK
+        JOIN
+        INNER
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -134,6 +136,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   vector<ConditionSqlNode> *                 condition_list;
   vector<RelAttrSqlNode> *                   rel_attr_list;
   vector<string> *                           relation_list;
+  JoinNodeList *                             join_table_list;
   SetValueSqlNode*                           set_value_list;
   vector<string> *                           key_list;
   char *                                     cstring;                             
@@ -161,10 +164,12 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <value_list>          value_list
 %type <condition_list>      where
 %type <condition_list>      condition_list
+%type <condition_list>      on_list
 %type <cstring>             storage_format
 %type <key_list>            primary_key
 %type <key_list>            attr_list
 %type <relation_list>       rel_list
+%type <join_table_list>     join_list  
 %type <set_value_list>      set_list
 %type <expression>          expression
 %type <expression_list>     expression_list
@@ -502,7 +507,7 @@ update_stmt:      /*  update 语句的语法解析树*/
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
-    SELECT expression_list FROM rel_list where group_by
+    SELECT expression_list FROM rel_list join_list where group_by
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -515,15 +520,20 @@ select_stmt:        /*  select 语句的语法解析树*/
         delete $4;
       }
 
-      if ($5 != nullptr) {
-        $$->selection.conditions.swap(*$5);
-        delete $5;
+      if ($6 != nullptr) {
+        $$->selection.conditions.swap(*$6);
+        delete $6;
       }
 
-      if ($6 != nullptr) {
-        $$->selection.group_by.swap(*$6);
-        delete $6;
+      if ($7 != nullptr) {
+        $$->selection.group_by.swap(*$7);
+        delete $7;
       } 
+      if($5!=nullptr) {
+        $$->selection.relations.insert($$->selection.relations.end(),$5->relations.begin(),$5->relations.end());
+        $$->selection.conditions.insert($$->selection.conditions.end(),$5->conditions.begin(),$5->conditions.end());
+        delete $5;
+      }
     }
     ;
 calc_stmt:
@@ -625,6 +635,37 @@ rel_list:
       $$->insert($$->begin(), $1);
     }
     ;
+join_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | INNER JOIN relation on_list join_list
+    {
+      if ($5 != nullptr) {
+        $$ = $5;
+      } else {
+        $$ = new JoinNodeList;
+      }
+      $$->relations.emplace_back($3);
+      if($4 != nullptr)
+      {
+        $$->conditions.insert($$->conditions.end(),$4->begin(),$4->end());
+        delete $4;
+      }
+    }
+
+on_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | ON condition_list
+    {
+      $$ = $2;
+    }
+
+
 set_list:
     /* empty */
     {
