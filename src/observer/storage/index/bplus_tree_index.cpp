@@ -104,7 +104,7 @@ RC BplusTreeIndex::insert_entry(const char *record, const RID *rid)
   // }
   //return index_handler_.insert_entry(record + field_metas_.offset(), rid);
   check_fields();
-  return index_handler_.insert_entry(record,field_metas_, rid);
+  return index_handler_.insert_entry(record,field_metas_, rid, index_meta_.is_unique());
 }
 
 RC BplusTreeIndex::delete_entry(const char *record, const RID *rid)

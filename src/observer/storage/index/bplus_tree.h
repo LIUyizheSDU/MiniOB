@@ -531,7 +531,7 @@ public:
    * 即向索引中插入一个值为（user_key，rid）的键值对
    * @note 这里假设user_key的内存大小与attr_length 一致
    */
-  RC insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid);
+  RC insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, bool is_unique);
 
   /**
    * @brief 从IndexHandle句柄对应的索引中删除一个值为（user_key，rid）的索引项
@@ -547,7 +547,8 @@ public:
    * @param key_len user_key的长度
    * @param rid  返回值，记录记录所在的页面号和slot
    */
-  RC get_entry(const char *user_key, int key_len, list<RID> &rids);
+  RC get_entry(const char *user_key, int key_len, list<RID> &rids, int comp_num);
+  
 
   RC sync();
 

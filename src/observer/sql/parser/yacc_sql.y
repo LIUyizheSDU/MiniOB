@@ -119,6 +119,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         NOT_LK
         JOIN
         INNER
+        UNIQUE
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -142,6 +143,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   char *                                     cstring;                             
   int                                        number;
   float                                      floats;
+  bool                                       is_unique;
 }
 
 %token <number> NUMBER
@@ -196,6 +198,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <sql_node>            help_stmt
 %type <sql_node>            exit_stmt
 %type <sql_node>            command_wrapper
+%type <is_unique>           unique_arg
 // commands should be a list but I use a single command instead
 %type <sql_node>            commands
 
@@ -299,16 +302,27 @@ desc_table_stmt:
     ;
 
 create_index_stmt:    /*create index 语句的语法解析树*/
-    CREATE INDEX ID ON ID LBRACE attr_list RBRACE
+    CREATE unique_arg INDEX ID ON ID LBRACE attr_list RBRACE
     {
       $$ = new ParsedSqlNode(SCF_CREATE_INDEX);
       CreateIndexSqlNode &create_index = $$->create_index;
-      create_index.index_name = $3;
-      create_index.relation_name = $5;
-      create_index.attribute_names.swap(*$7);
-      delete $7;
+      create_index.is_unique=$2;
+      create_index.index_name = $4;
+      create_index.relation_name = $6;
+      create_index.attribute_names.swap(*$8);
+      delete $8;
     }
     ;
+unique_arg:
+      /* empty */
+      {
+        $$ = false;
+      }
+      | UNIQUE
+      {
+        $$ = true;
+      }
+
 
 drop_index_stmt:      /*drop index 语句的语法解析树*/
     DROP INDEX ID ON ID

@@ -1590,7 +1590,7 @@ MemPoolItem::item_unique_ptr BplusTreeHandler::make_key(const char *record_data,
   return key;
 }
 
-RC BplusTreeHandler::insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid)
+RC BplusTreeHandler::insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid,bool is_unique)
 {
   if (record_data == nullptr || rid == nullptr) {
     LOG_WARN("Invalid arguments, key is empty or rid is empty");
@@ -1608,6 +1608,21 @@ RC BplusTreeHandler::insert_entry(const char *record_data, vector<const FieldMet
   BplusTreeMiniTransaction mtr(*this, &rc);
 
   char *key = static_cast<char *>(pkey.get());
+
+  if(is_unique)
+  {
+    list<RID> rids;
+    rc = get_entry(key, file_header_.key_length, rids, 0);
+    if (OB_FAIL(rc)) {
+      LOG_WARN("failed to get entry before insert. rc=%s", strrc(rc));
+      return rc;
+    }
+    if(!rids.empty())
+    {
+      LOG_TRACE("entry exists in unique index");
+      return RC::UNIQUE_KEY_VIOLATION;
+    }
+  }
 
   if (is_empty()) {
     root_lock_.lock();
@@ -1638,7 +1653,7 @@ RC BplusTreeHandler::insert_entry(const char *record_data, vector<const FieldMet
 }
 
 //默认当前是1个字段
-RC BplusTreeHandler::get_entry(const char *user_key, int key_len, list<RID> &rids)
+RC BplusTreeHandler::get_entry(const char *user_key, int key_len, list<RID> &rids, int comp_num)
 {
   BplusTreeScanner scanner(*this);
   //RC rc = scanner.open(user_key, key_len, true /*left_inclusive*/, user_key, key_len, true /*right_inclusive*/);
@@ -1651,7 +1666,7 @@ RC BplusTreeHandler::get_entry(const char *user_key, int key_len, list<RID> &rid
   {
     attr_types.push_back(file_header_.attr_types[i]);
   }
-  RC rc = scanner.open(user_key, key_len, true /*left_inclusive*/, user_key, key_len, true /*right_inclusive*/, attr_lengths, attr_types, 1);
+  RC rc = scanner.open(user_key, key_len, true /*left_inclusive*/, user_key, key_len, true /*right_inclusive*/, attr_lengths, attr_types, comp_num);
   if (OB_FAIL(rc)) {
     LOG_WARN("failed to open scanner. rc=%s", strrc(rc));
     return rc;
@@ -1979,7 +1994,7 @@ RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inc
 
     char *fixed_left_key = const_cast<char *>(left_user_key);
     //当前只考虑一个字段的情况。多字段情况待实现
-    if (tree_handler_.file_header_.attr_types[0] == AttrType::CHARS) {
+    if (tree_handler_.file_header_.attr_num == 1 && tree_handler_.file_header_.attr_types[0] == AttrType::CHARS) {
       bool should_inclusive_after_fix = false;
       rc = fix_user_key(left_user_key, left_len, true /*greater*/, &fixed_left_key, &should_inclusive_after_fix);
       if (OB_FAIL(rc)) {
@@ -2046,7 +2061,7 @@ RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inc
 
     char *fixed_right_key          = const_cast<char *>(right_user_key);
     bool  should_include_after_fix = false;
-    if (tree_handler_.file_header_.attr_types[0] == AttrType::CHARS) {
+    if (tree_handler_.file_header_.attr_num == 1 && tree_handler_.file_header_.attr_types[0] == AttrType::CHARS) {
       rc = fix_user_key(right_user_key, right_len, false /*want_greater*/, &fixed_right_key, &should_include_after_fix);
       if (OB_FAIL(rc)) {
         LOG_WARN("failed to fix right user key. rc=%s", strrc(rc));

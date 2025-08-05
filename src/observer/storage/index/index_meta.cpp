@@ -21,8 +21,8 @@ See the Mulan PSL v2 for more details. */
 
 const static Json::StaticString FIELD_NAME("name");
 const static Json::StaticString FIELD_FIELD_NAME("field_names");
-
-RC IndexMeta::init(const char *name, const vector<const FieldMeta *> &fields)
+const static Json::StaticString IS_UNIQUE("is_unique");
+RC IndexMeta::init(const char *name, const vector<const FieldMeta *> &fields,bool is_unique)
 {
   if (common::is_blank(name) || fields.empty()) {
     LOG_ERROR("Failed to init index, name is empty or fields is empty.");
@@ -37,6 +37,7 @@ RC IndexMeta::init(const char *name, const vector<const FieldMeta *> &fields)
     }
     fields_.push_back(field->name());
   }
+  is_unique_ = is_unique;
   return RC::SUCCESS;
 }
 
@@ -48,12 +49,15 @@ void IndexMeta::to_json(Json::Value &json_value) const
   for (const string &field_name : fields_) {
     json_value[FIELD_FIELD_NAME].append(field_name);
   }
+  json_value[IS_UNIQUE] = is_unique_;
+
 }
 
 RC IndexMeta::from_json(const TableMeta &table, const Json::Value &json_value, IndexMeta &index)
 {
   const Json::Value &name_value  = json_value[FIELD_NAME];
   const Json::Value &field_value = json_value[FIELD_FIELD_NAME];
+  const Json::Value &is_unique = json_value[IS_UNIQUE];
   if (!name_value.isString()) {
     LOG_ERROR("Index name is not a string. json value=%s", name_value.toStyledString().c_str());
     return RC::INTERNAL;
@@ -80,7 +84,7 @@ RC IndexMeta::from_json(const TableMeta &table, const Json::Value &json_value, I
     fields.push_back(field);
   }
 
-  return index.init(name_value.asCString(), fields);
+  return index.init(name_value.asCString(), fields, is_unique.asBool());
 }
 
 const char *IndexMeta::name() const { return name_.c_str(); }

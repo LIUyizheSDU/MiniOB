@@ -191,6 +191,7 @@ struct CreateIndexSqlNode
 {
   string index_name;      ///< Index name
   string relation_name;   ///< Relation name
+  bool is_unique;         ///< 是否唯一索引
   vector<string> attribute_names;  ///< Attribute name
 };
 
