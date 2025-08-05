@@ -43,7 +43,7 @@ RC IndexScanPhysicalOperator::open(Trx *trx)
       left_inclusive_,
       right_value_.data(),
       right_value_.length(),
-      right_inclusive_);
+      right_inclusive_,1);
   if (nullptr == index_scanner) {
     LOG_WARN("failed to create index scanner");
     return RC::INTERNAL;

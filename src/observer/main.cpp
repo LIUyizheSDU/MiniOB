@@ -185,6 +185,7 @@ int main(int argc, char **argv)
   int rc = STATUS_SUCCESS;
 
   cout << startup_tips;
+  //sleep(5);
 
   set_signal_handler(quit_signal_handle);
 

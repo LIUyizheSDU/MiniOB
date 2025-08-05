@@ -89,3 +89,17 @@ RC IntegerType::to_string(const Value &val, string &result) const
   result = ss.str();
   return RC::SUCCESS;
 }
+RC IntegerType::MaxValue(Value &result) const
+{
+  // 设置 result 为一个非常大的整数值，例如 INT32_MAX
+  result.set_int(INT32_MAX);
+  result.set_type(AttrType::INTS);
+  return RC::SUCCESS;
+}
+RC IntegerType::MinValue(Value &result) const
+{
+  // 设置 result 为一个非常小的整数值，例如 INT32_MIN
+  result.set_int(INT32_MIN);
+  result.set_type(AttrType::INTS);
+  return RC::SUCCESS;
+}

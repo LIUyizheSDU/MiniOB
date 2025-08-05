@@ -796,8 +796,8 @@ RC BplusTreeHandler::sync()
 RC BplusTreeHandler::create(LogHandler &log_handler,
                             BufferPoolManager &bpm,
                             const char *file_name, 
-                            AttrType attr_type, 
-                            int attr_length, 
+                            vector<AttrType>& attr_types, 
+                            vector<int>& attr_lengths, 
                             int internal_max_size /* = -1*/,
                             int leaf_max_size /* = -1 */)
 {
@@ -817,7 +817,7 @@ RC BplusTreeHandler::create(LogHandler &log_handler,
   }
   LOG_INFO("Successfully open index file %s.", file_name);
 
-  rc = this->create(log_handler, *bp, attr_type, attr_length, internal_max_size, leaf_max_size);
+  rc = this->create(log_handler, *bp, attr_types, attr_lengths, internal_max_size, leaf_max_size);
   if (OB_FAIL(rc)) {
     bpm.close_file(file_name);
     return rc;
@@ -829,16 +829,20 @@ RC BplusTreeHandler::create(LogHandler &log_handler,
 
 RC BplusTreeHandler::create(LogHandler &log_handler,
             DiskBufferPool &buffer_pool,
-            AttrType attr_type,
-            int attr_length,
+            vector<AttrType>& attr_types,
+            vector<int>& attr_lengths,
             int internal_max_size /* = -1 */,
             int leaf_max_size /* = -1 */)
 {
+  int sum_length = 0;
+  for (int i = 0; i < attr_lengths.size(); i++) {
+    sum_length += attr_lengths[i];
+  }
   if (internal_max_size < 0) {
-    internal_max_size = calc_internal_page_capacity(attr_length);
+    internal_max_size = calc_internal_page_capacity(sum_length);
   }
   if (leaf_max_size < 0) {
-    leaf_max_size = calc_leaf_page_capacity(attr_length);
+    leaf_max_size = calc_leaf_page_capacity(sum_length);
   }
 
   log_handler_      = &log_handler;
@@ -864,9 +868,12 @@ RC BplusTreeHandler::create(LogHandler &log_handler,
 
   char            *pdata         = header_frame->data();
   IndexFileHeader *file_header   = (IndexFileHeader *)pdata;
-  file_header->attr_length       = attr_length;
-  file_header->key_length        = attr_length + sizeof(RID);
-  file_header->attr_type         = attr_type;
+  //file_header->attr_lengths       = attr_lengths;
+  memcpy(file_header->attr_lengths, attr_lengths.data(), sizeof(int) * attr_lengths.size());
+  file_header->attr_num = attr_lengths.size();
+  file_header->key_length        = sum_length + sizeof(RID);
+  //file_header->attr_types         = attr_types;
+  memcpy(file_header->attr_types, attr_types.data(), sizeof(AttrType) * attr_types.size());
   file_header->internal_max_size = internal_max_size;
   file_header->leaf_max_size     = leaf_max_size;
   file_header->root_page         = BP_INVALID_PAGE_NUM;
@@ -885,9 +892,18 @@ RC BplusTreeHandler::create(LogHandler &log_handler,
     close();
     return RC::NOMEM;
   }
-
-  key_comparator_.init(file_header->attr_type, file_header->attr_length);
-  key_printer_.init(file_header->attr_type, file_header->attr_length);
+  // 初始化key_comparator和key_printer
+  vector<AttrType> attr_types_vec;
+  for (int i = 0; i < file_header->attr_num; i++) {
+    attr_types_vec.push_back(file_header->attr_types[i]);
+  }
+  vector<int> attr_lengths_vec;
+  for (int i = 0; i < file_header->attr_num; i++)
+  {
+    attr_lengths_vec.push_back(file_header->attr_lengths[i]);
+  }
+  key_comparator_.init(attr_types_vec, attr_lengths_vec);
+  key_printer_.init(attr_types_vec, attr_lengths_vec);
 
   /*
   虽然我们针对B+树记录了WAL，但是我们记录的都是逻辑日志，并没有记录某个页面如何修改的物理日志。
@@ -957,9 +973,19 @@ RC BplusTreeHandler::open(LogHandler &log_handler, DiskBufferPool &buffer_pool)
 
   // close old page_handle
   buffer_pool.unpin_page(frame);
-
-  key_comparator_.init(file_header_.attr_type, file_header_.attr_length);
-  key_printer_.init(file_header_.attr_type, file_header_.attr_length);
+  vector<AttrType> attr_types_vec;
+  for (int i = 0; i < file_header_.attr_num; i++)
+  {
+    attr_types_vec.push_back(file_header_.attr_types[i]);
+  }
+  vector<int> attr_lengths_vec;
+  for (int i = 0; i < file_header_.attr_num; i++)
+  {
+    attr_lengths_vec.push_back(file_header_.attr_lengths[i]);
+  }
+  // 初始化key_comparator和key_printer
+  key_comparator_.init(attr_types_vec, attr_lengths_vec);
+  key_printer_.init(attr_types_vec, attr_lengths_vec);
   LOG_INFO("Successfully open index");
   return RC::SUCCESS;
 }
@@ -1436,9 +1462,17 @@ RC BplusTreeHandler::recover_init_header_page(BplusTreeMiniTransaction &mtr, Fra
   file_header_ = header;
   header_dirty_ = false;
   frame->mark_dirty();
+  vector<AttrType> attr_types_vec;
+  for (int i = 0; i < file_header->attr_num; i++) {
+    attr_types_vec.push_back(file_header->attr_types[i]);
+  }
+  vector<int> attr_lengths_vec;
+  for (int i = 0; i < file_header->attr_num; i++) {
+    attr_lengths_vec.push_back(file_header->attr_lengths[i]);
+  }
 
-  key_comparator_.init(file_header_.attr_type, file_header_.attr_length);
-  key_printer_.init(file_header_.attr_type, file_header_.attr_length);
+  key_comparator_.init(attr_types_vec, attr_lengths_vec);
+  key_printer_.init(attr_types_vec, attr_lengths_vec);
 
   return RC::SUCCESS;
 }
@@ -1484,26 +1518,86 @@ RC BplusTreeHandler::create_new_tree(BplusTreeMiniTransaction &mtr, const char *
   return rc;
 }
 
-MemPoolItem::item_unique_ptr BplusTreeHandler::make_key(const char *user_key, const RID &rid)
+
+MemPoolItem::item_unique_ptr BplusTreeHandler::make_key(const char *record_data, vector<const FieldMeta *> &field_metas, const RID &rid)
 {
   MemPoolItem::item_unique_ptr key = mem_pool_item_->alloc_unique_ptr();
   if (key == nullptr) {
     LOG_WARN("Failed to alloc memory for key.");
     return nullptr;
   }
-  memcpy(static_cast<char *>(key.get()), user_key, file_header_.attr_length);
-  memcpy(static_cast<char *>(key.get()) + file_header_.attr_length, &rid, sizeof(rid));
+  int sum_length = 0;
+  for(int i=0;i<field_metas.size();i++) {
+    const FieldMeta *field_meta = field_metas[i];
+    //只关心比较前comp_num字段数的值
+    memcpy(static_cast<char *>(key.get()) + sum_length, record_data + field_meta->offset(), file_header_.attr_lengths[i]);
+    sum_length += file_header_.attr_lengths[i];
+  }
+  memcpy(static_cast<char *>(key.get()) + sum_length, &rid, sizeof(rid));
   return key;
 }
 
-RC BplusTreeHandler::insert_entry(const char *user_key, const RID *rid)
+MemPoolItem::item_unique_ptr BplusTreeHandler::make_key(const char *record_data, const RID &rid, vector<int>& attr_lengths , vector<AttrType>& attr_types,bool is_left,int comp_num)
 {
-  if (user_key == nullptr || rid == nullptr) {
+  MemPoolItem::item_unique_ptr key = mem_pool_item_->alloc_unique_ptr();
+  if (key == nullptr) {
+    LOG_WARN("Failed to alloc memory for key.");
+    return nullptr;
+  }
+
+  int sum_length = 0;
+  if(comp_num==0)
+  {
+    comp_num = attr_lengths.size();
+  }
+  for(int i=0;i<attr_lengths.size();i++) {
+    //只关心比较前comp_num字段数的值
+    if(i<comp_num){
+      memcpy(static_cast<char *>(key.get()) + sum_length, record_data + sum_length, attr_lengths[i]);
+    }
+    else
+    {
+      if(is_left)
+      {
+        if(attr_types[i] == AttrType::CHARS)
+        {
+          memset(static_cast<char *>(key.get()) + sum_length, 0, attr_lengths[i]);
+        }
+        else 
+        {
+          Value val;
+          DataType::type_instance(attr_types[i])->MinValue(val);
+          memcpy(static_cast<char *>(key.get()) + sum_length, val.data(), attr_lengths[i]);
+        }
+      }      
+      else
+      {
+        if(attr_types[i] == AttrType::CHARS)
+        {
+          memset(static_cast<char *>(key.get()) + sum_length, 0x7f, attr_lengths[i]);
+        }
+        else 
+        {
+          Value val;
+          DataType::type_instance(attr_types[i])->MaxValue(val);
+          memcpy(static_cast<char *>(key.get()) + sum_length, val.data(), attr_lengths[i]);
+        }
+      }
+    }
+    sum_length += attr_lengths[i];
+  }
+  memcpy(static_cast<char *>(key.get()) + sum_length, &rid, sizeof(rid));
+  return key;
+}
+
+RC BplusTreeHandler::insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid)
+{
+  if (record_data == nullptr || rid == nullptr) {
     LOG_WARN("Invalid arguments, key is empty or rid is empty");
     return RC::INVALID_ARGUMENT;
   }
 
-  MemPoolItem::item_unique_ptr pkey = make_key(user_key, *rid);
+  MemPoolItem::item_unique_ptr pkey = make_key(record_data,field_metas, *rid);
   if (pkey == nullptr) {
     LOG_WARN("Failed to alloc memory for key.");
     return RC::NOMEM;
@@ -1543,10 +1637,21 @@ RC BplusTreeHandler::insert_entry(const char *user_key, const RID *rid)
   return RC::SUCCESS;
 }
 
+//默认当前是1个字段
 RC BplusTreeHandler::get_entry(const char *user_key, int key_len, list<RID> &rids)
 {
   BplusTreeScanner scanner(*this);
-  RC rc = scanner.open(user_key, key_len, true /*left_inclusive*/, user_key, key_len, true /*right_inclusive*/);
+  //RC rc = scanner.open(user_key, key_len, true /*left_inclusive*/, user_key, key_len, true /*right_inclusive*/);
+  vector<int> attr_lengths;
+  for (int i = 0; i < file_header_.attr_num; i++) {
+    attr_lengths.push_back(file_header_.attr_lengths[i]);
+  }
+  vector<AttrType> attr_types;
+  for (int i = 0; i < file_header_.attr_num; i++)
+  {
+    attr_types.push_back(file_header_.attr_types[i]);
+  }
+  RC rc = scanner.open(user_key, key_len, true /*left_inclusive*/, user_key, key_len, true /*right_inclusive*/, attr_lengths, attr_types, 1);
   if (OB_FAIL(rc)) {
     LOG_WARN("failed to open scanner. rc=%s", strrc(rc));
     return rc;
@@ -1783,17 +1888,23 @@ RC BplusTreeHandler::delete_entry_internal(BplusTreeMiniTransaction &mtr, Frame 
   return coalesce_or_redistribute<LeafIndexNodeHandler>(mtr, leaf_frame);
 }
 
-RC BplusTreeHandler::delete_entry(const char *user_key, const RID *rid)
+RC BplusTreeHandler::delete_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid)
 {
-  MemPoolItem::item_unique_ptr pkey = mem_pool_item_->alloc_unique_ptr();
-  if (nullptr == pkey) {
-    LOG_WARN("Failed to alloc memory for key. size=%d", file_header_.key_length);
+  // MemPoolItem::item_unique_ptr pkey = mem_pool_item_->alloc_unique_ptr();
+  // if (nullptr == pkey) {
+  //   LOG_WARN("Failed to alloc memory for key. size=%d", file_header_.key_length);
+  //   return RC::NOMEM;
+  // }
+  // char *key = static_cast<char *>(pkey.get());
+
+  // memcpy(key, user_key, file_header_.attr_length);
+  // memcpy(key + file_header_.attr_length, rid, sizeof(*rid));
+  MemPoolItem::item_unique_ptr pkey = make_key(record_data, field_metas, *rid);
+  if (pkey == nullptr) {
+    LOG_WARN("Failed to alloc memory for key.");
     return RC::NOMEM;
   }
   char *key = static_cast<char *>(pkey.get());
-
-  memcpy(key, user_key, file_header_.attr_length);
-  memcpy(key + file_header_.attr_length, rid, sizeof(*rid));
 
   BplusTreeOperationType op = BplusTreeOperationType::DELETE;
 
@@ -1827,7 +1938,7 @@ BplusTreeScanner::BplusTreeScanner(BplusTreeHandler &tree_handler)
 BplusTreeScanner::~BplusTreeScanner() { close(); }
 
 RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inclusive, const char *right_user_key,
-    int right_len, bool right_inclusive)
+    int right_len, bool right_inclusive,vector<int> &attr_lengths,vector<AttrType>& attr_types,int comp_num)
 {
   RC rc = RC::SUCCESS;
   if (inited_) {
@@ -1843,7 +1954,7 @@ RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inc
   // 校验输入的键值是否是合法范围
   if (left_user_key && right_user_key) {
     const auto &attr_comparator = tree_handler_.key_comparator_.attr_comparator();
-    const int   result          = attr_comparator(left_user_key, right_user_key);
+    const int   result          = attr_comparator(left_user_key, right_user_key, comp_num);
     if (result > 0 ||  // left < right
                        // left == right but is (left,right)/[left,right) or (left,right]
         (result == 0 && (left_inclusive == false || right_inclusive == false))) {
@@ -1867,7 +1978,8 @@ RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inc
   } else {
 
     char *fixed_left_key = const_cast<char *>(left_user_key);
-    if (tree_handler_.file_header_.attr_type == AttrType::CHARS) {
+    //当前只考虑一个字段的情况。多字段情况待实现
+    if (tree_handler_.file_header_.attr_types[0] == AttrType::CHARS) {
       bool should_inclusive_after_fix = false;
       rc = fix_user_key(left_user_key, left_len, true /*greater*/, &fixed_left_key, &should_inclusive_after_fix);
       if (OB_FAIL(rc)) {
@@ -1882,9 +1994,9 @@ RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inc
 
     MemPoolItem::item_unique_ptr left_pkey;
     if (left_inclusive) {
-      left_pkey = tree_handler_.make_key(fixed_left_key, *RID::min());
+      left_pkey = tree_handler_.make_key(fixed_left_key, *RID::min(),attr_lengths,attr_types,true ,comp_num);
     } else {
-      left_pkey = tree_handler_.make_key(fixed_left_key, *RID::max());
+      left_pkey = tree_handler_.make_key(fixed_left_key, *RID::max(),attr_lengths,attr_types,true, comp_num);
     }
 
     const char *left_key = (const char *)left_pkey.get();
@@ -1934,7 +2046,7 @@ RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inc
 
     char *fixed_right_key          = const_cast<char *>(right_user_key);
     bool  should_include_after_fix = false;
-    if (tree_handler_.file_header_.attr_type == AttrType::CHARS) {
+    if (tree_handler_.file_header_.attr_types[0] == AttrType::CHARS) {
       rc = fix_user_key(right_user_key, right_len, false /*want_greater*/, &fixed_right_key, &should_include_after_fix);
       if (OB_FAIL(rc)) {
         LOG_WARN("failed to fix right user key. rc=%s", strrc(rc));
@@ -1946,9 +2058,9 @@ RC BplusTreeScanner::open(const char *left_user_key, int left_len, bool left_inc
       }
     }
     if (right_inclusive) {
-      right_key_ = tree_handler_.make_key(fixed_right_key, *RID::max());
+      right_key_ = tree_handler_.make_key(fixed_right_key,*RID::max(),attr_lengths,attr_types,false,comp_num);
     } else {
-      right_key_ = tree_handler_.make_key(fixed_right_key, *RID::min());
+      right_key_ = tree_handler_.make_key(fixed_right_key,*RID::min(),attr_lengths,attr_types ,false ,comp_num);
     }
 
     if (fixed_right_key != right_user_key) {
@@ -2043,7 +2155,7 @@ RC BplusTreeScanner::close()
   LOG_TRACE("bplus tree scanner closed");
   return RC::SUCCESS;
 }
-
+// 当前只考虑 multiindex 的 第一个字段为变长字段的情况。
 RC BplusTreeScanner::fix_user_key(
     const char *user_key, int key_len, bool want_greater, char **fixed_key, bool *should_inclusive)
 {
@@ -2052,12 +2164,12 @@ RC BplusTreeScanner::fix_user_key(
   }
 
   // 这里很粗暴，变长字段才需要做调整，其它默认都不需要做调整
-  assert(tree_handler_.file_header_.attr_type == AttrType::CHARS);
+  assert(tree_handler_.file_header_.attr_types[0] == AttrType::CHARS);
   assert(strlen(user_key) >= static_cast<size_t>(key_len));
 
   *should_inclusive = false;
 
-  int32_t attr_length = tree_handler_.file_header_.attr_length;
+  int32_t attr_length = tree_handler_.file_header_.attr_lengths[0];
   char   *key_buf     = new char[attr_length];
   if (nullptr == key_buf) {
     return RC::NOMEM;

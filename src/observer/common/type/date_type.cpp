@@ -122,6 +122,22 @@ RC DateType::set_value_from_str(Value &val, const string &data) const
 
   return rc;
 }
+RC DateType::MaxValue(Value &result) const
+{
+  // 设置 result 为一个非常大的日期值，例如 9999-12-31
+
+
+  result.set_int(INT32_MAX); // 假设日期格式为 YYYYMMDD
+  result.set_type(AttrType::DATES);
+  return RC::SUCCESS;
+}
+RC DateType::MinValue(Value &result) const
+{
+  // 设置 result 为一个非常小的日期值，例如 0000-01-01
+  result.set_int(INT32_MIN); // 假设日期格式为 YYYYMMDD
+  result.set_type(AttrType::DATES);
+  return RC::SUCCESS;
+}
 
 RC DateType::to_string(const Value &val, string &result) const
 {

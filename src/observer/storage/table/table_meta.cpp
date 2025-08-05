@@ -25,7 +25,7 @@ static const Json::StaticString FIELD_TABLE_NAME("table_name");
 static const Json::StaticString FIELD_STORAGE_FORMAT("storage_format");
 static const Json::StaticString FIELD_STORAGE_ENGINE("storage_engine");
 static const Json::StaticString FIELD_FIELDS("fields");
-static const Json::StaticString FIELD_INDEXES("indexes");
+static const Json::StaticString FIELD_INDEXES("indexes"); 
 static const Json::StaticString FIELD_PRIMARY_KEYS("primary_keys");
 
 TableMeta::TableMeta(const TableMeta &other)
@@ -158,12 +158,15 @@ const IndexMeta *TableMeta::index(const char *name) const
 
 const IndexMeta *TableMeta::find_index_by_field(const char *field) const
 {
+  int idx_field_num = 1e9;
+  const IndexMeta* ret = nullptr;
   for (const IndexMeta &index : indexes_) {
-    if (0 == strcmp(index.field(), field)) {
-      return &index;
+    if ((index.field_names().size()<idx_field_num ) && 0 == strcmp(index.field_names()[0].c_str(), field)) {
+      ret = &index;
+      idx_field_num = index.field_names().size();
     }
   }
-  return nullptr;
+  return ret;
 }
 
 const IndexMeta *TableMeta::index(int i) const { return &indexes_[i]; }

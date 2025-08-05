@@ -84,3 +84,18 @@ RC FloatType::to_string(const Value &val, string &result) const
   result = ss.str();
   return RC::SUCCESS;
 }
+
+RC FloatType::MaxValue(Value &result) const
+{
+  // 设置 result 为一个非常大的浮点数值，例如 3.402823466e+38
+  result.set_float(numeric_limits<float>::max());
+  result.set_type(AttrType::FLOATS);
+  return RC::SUCCESS;
+}
+RC FloatType::MinValue(Value &result) const
+{
+  // 设置 result 为一个非常小的浮点数值，例如 -3.402823466e+38
+  result.set_float(numeric_limits<float>::lowest());
+  result.set_type(AttrType::FLOATS);
+  return RC::SUCCESS;
+}
