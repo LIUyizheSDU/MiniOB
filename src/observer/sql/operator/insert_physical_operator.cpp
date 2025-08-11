@@ -32,7 +32,7 @@ RC InsertPhysicalOperator::open(Trx *trx)
     return rc;
   }
 
-  rc = trx->insert_record(table_, record);
+  rc = trx->insert_record(table_, record,values_);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record by transaction. rc=%s", strrc(rc));
   }

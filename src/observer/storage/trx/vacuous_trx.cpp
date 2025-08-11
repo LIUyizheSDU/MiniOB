@@ -31,12 +31,12 @@ LogReplayer *VacuousTrxKit::create_log_replayer(Db &, LogHandler &) { return new
 
 ////////////////////////////////////////////////////////////////////////////////
 
-RC VacuousTrx::insert_record(Table *table, Record &record) { return table->insert_record(record); }
+RC VacuousTrx::insert_record(Table *table, Record &record,vector<Value>& values) { return table->insert_record(record,values); }
 
-RC VacuousTrx::delete_record(Table *table, Record &record) { return table->delete_record(record); }
+RC VacuousTrx::delete_record(Table *table, Record &record,vector<Value>& values) { return table->delete_record(record,values); }
 
 RC VacuousTrx::visit_record(Table *table, Record &record, ReadWriteMode) { return RC::SUCCESS; }
-RC VacuousTrx::update_record(Table *table, Record &old_record, Record &new_record) { return table->update_record(old_record, new_record); }
+RC VacuousTrx::update_record(Table *table, Record &old_record, Record &new_record, vector<Value> &left_values,vector<Value> &right_values) { return table->update_record(old_record, new_record, left_values, right_values); }
 
 RC VacuousTrx::start_if_need() { return RC::SUCCESS; }
 

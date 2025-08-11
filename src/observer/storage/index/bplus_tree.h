@@ -24,6 +24,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/sstream.h"
 #include "common/lang/functional.h"
 #include "common/log/log.h"
+#include "common/null_map.h"
 #include "sql/parser/parse_defs.h"
 #include "storage/buffer/disk_buffer_pool.h"
 #include "storage/record/record_manager.h"
@@ -78,6 +79,10 @@ public:
     {
       comp_num = attr_types_.size();
     }
+    offset += sizeof(int); // skip null map
+    NullMap null_map1(v1);
+    NullMap null_map2(v2);
+
     for(size_t i = 0; i < comp_num; i++) {
       Value left;
       left.set_type(attr_types_[i]);
@@ -86,6 +91,15 @@ public:
       right.set_type(attr_types_[i]);
       right.set_data(v2 + offset, attr_lengths_[i]);
       offset += attr_lengths_[i];
+
+      if(null_map1.is_null(i) && null_map2.is_null(i)) {
+        continue;  // both are null, skip
+      } else if (null_map1.is_null(i)) {
+        return -1;  // left is null, right is not
+      } else if (null_map2.is_null(i)) {
+        return 1;  // right is null, left is not
+      }
+
       int result = DataType::type_instance(attr_types_[i])->compare(left, right);
       if (result != 0) {
         return result;
@@ -120,9 +134,9 @@ public:
     if (result != 0) {
       return result;
     }
-
-    const RID *rid1 = (const RID *)(v1 + attr_comparator_.attr_length());
-    const RID *rid2 = (const RID *)(v2 + attr_comparator_.attr_length());
+    //+bitmap offset
+    const RID *rid1 = (const RID *)(v1 + attr_comparator_.attr_length()+sizeof(int));
+    const RID *rid2 = (const RID *)(v2 + attr_comparator_.attr_length()+sizeof(int));
     return RID::compare(rid1, rid2);
   }
 
@@ -531,14 +545,14 @@ public:
    * 即向索引中插入一个值为（user_key，rid）的键值对
    * @note 这里假设user_key的内存大小与attr_length 一致
    */
-  RC insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, bool is_unique);
+  RC insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, bool is_unique, vector<Value> &values);
 
   /**
    * @brief 从IndexHandle句柄对应的索引中删除一个值为（user_key，rid）的索引项
    * @return RECORD_INVALID_KEY 指定值不存在
    * @note 这里假设user_key的内存大小与attr_length 一致
    */
-  RC delete_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid);
+  RC delete_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, vector<Value> &values);
 
   bool is_empty() const;
 
@@ -547,7 +561,7 @@ public:
    * @param key_len user_key的长度
    * @param rid  返回值，记录记录所在的页面号和slot
    */
-  RC get_entry(const char *user_key, int key_len, list<RID> &rids, int comp_num);
+  RC get_entry(const char *user_key, int key_len, list<RID> &rids, int comp_num, vector<Value> &values);
   
 
   RC sync();
@@ -681,8 +695,8 @@ protected:
   RC adjust_root(BplusTreeMiniTransaction &mtr, Frame *root_frame);
 
 private:
-  common::MemPoolItem::item_unique_ptr make_key(const char *record_data, vector<const FieldMeta *> &field_metas, const RID &rid);
-  common::MemPoolItem::item_unique_ptr make_key(const char *record_data,  const RID &rid,vector<int> &attr_lengths,vector<AttrType>& attr_types,bool is_left,int comp_num = 0);
+  common::MemPoolItem::item_unique_ptr make_key(const char *record_data, vector<const FieldMeta *> &field_metas, const RID &rid,vector<Value> &values);
+  common::MemPoolItem::item_unique_ptr make_key(const char *record_data,  const RID &rid,vector<int> &attr_lengths,vector<AttrType>& attr_types,bool is_left, vector<Value> &values,int comp_num=0);
 
 protected:
   LogHandler     *log_handler_      = nullptr;  /// 日志处理器
@@ -725,7 +739,7 @@ public:
    * TODO 重构参数表示方法
    */
   RC open(const char *left_user_key, int left_len, bool left_inclusive, const char *right_user_key, int right_len,
-      bool right_inclusive, vector<int> &attr_lengths,vector<AttrType>&types,int comp_num);
+      bool right_inclusive, vector<int> &attr_lengths,vector<AttrType>&types,int comp_num,vector<Value>& left_values,vector<Value>& right_values);
 
   /**
    * @brief 获取下一条记录

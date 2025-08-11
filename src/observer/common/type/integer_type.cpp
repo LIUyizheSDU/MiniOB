@@ -44,24 +44,44 @@ RC IntegerType::cast_to(const Value &val, AttrType type, Value &result) const
 
 RC IntegerType::add(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(left.get_int() + right.get_int());
   return RC::SUCCESS;
 }
 
 RC IntegerType::subtract(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(left.get_int() - right.get_int());
   return RC::SUCCESS;
 }
 
 RC IntegerType::multiply(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(left.get_int() * right.get_int());
   return RC::SUCCESS;
 }
 
 RC IntegerType::negative(const Value &val, Value &result) const
 {
+  if(val.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(-val.get_int());
   return RC::SUCCESS;
 }

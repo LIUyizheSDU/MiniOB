@@ -14,6 +14,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/executor/load_data_executor.h"
 #include "common/lang/string.h"
+#include "common/null_map.h"
 #include "event/session_event.h"
 #include "event/sql_event.h"
 #include "sql/executor/sql_result.h"
@@ -63,13 +64,21 @@ RC insert_record_from_file(
     }
     rc = DataType::type_instance(field->type())->set_value_from_str(record_values[i], file_value);
   }
+  NullMap null_map(record_values.back().get_int());
+  record_values.pop_back();  // 删除最后一个字段，NULL位图
+  for(int i = 0; i < field_num-1;i++)
+  {
+    if(null_map.is_null(i)) {
+      record_values[i].set_null();
+    }
+  }
 
   if (RC::SUCCESS == rc) {
     Record record;
-    rc = table->make_record(field_num, record_values.data(), record);
+    rc = table->make_record(field_num-1, record_values.data(), record);
     if (rc != RC::SUCCESS) {
       errmsg << "insert failed.";
-    } else if (RC::SUCCESS != (rc = table->insert_record(record))) {
+    } else if (RC::SUCCESS != (rc = table->insert_record(record, record_values))) {
       errmsg << "insert failed.";
     }
   }

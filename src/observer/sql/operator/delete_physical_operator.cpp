@@ -50,7 +50,8 @@ RC DeletePhysicalOperator::open(Trx *trx)
   // 先收集记录再删除
   // 记录的有效性由事务来保证，如果事务不保证删除的有效性，那说明此事务类型不支持并发控制，比如VacuousTrx
   for (Record &record : records_) {
-    rc = trx_->delete_record(table_, record);
+    vector<Value> values;
+    rc = trx_->delete_record(table_, record, values);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to delete record: %s", strrc(rc));
       return rc;

@@ -53,6 +53,8 @@ enum CompOp
   GREAT_THAN,   ///< ">"
   LIKE_OP,         ///< "LIKE"
   NOT_LIKE_OP,     ///< "NOT LIKE"
+  IS_OP,          ///< "IS"
+  IS_NOT_OP,      ///< "IS NOT"
   NO_OP
 };
 
@@ -146,6 +148,7 @@ struct AttrInfoSqlNode
   AttrType type;    ///< Type of attribute
   string   name;    ///< Attribute name
   size_t   length;  ///< Length of attribute
+  bool     is_nullable;  ///< 是否允许为NULL
 };
 
 /**

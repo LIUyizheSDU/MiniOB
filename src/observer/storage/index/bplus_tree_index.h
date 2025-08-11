@@ -31,8 +31,8 @@ public:
   RC open(Table *table, const char *file_name, const IndexMeta &index_meta, const vector<const FieldMeta *> &field_meta) override;
   RC close();
 
-  RC insert_entry(const char *record, const RID *rid) override;
-  RC delete_entry(const char *record, const RID *rid) override;
+  RC insert_entry(const char *record, const RID *rid, vector<Value> &values) override;
+  RC delete_entry(const char *record, const RID *rid, vector<Value> &values) override;
   RC check_fields() ;
  
 
@@ -40,7 +40,7 @@ public:
    * 扫描指定范围的数据
    */
   IndexScanner *create_scanner(const char *left_key, int left_len, bool left_inclusive, const char *right_key,
-      int right_len, bool right_inclusive,int comp_num) override;
+      int right_len, bool right_inclusive,int comp_num, vector<Value> &left_values, vector<Value> &right_values) override;
 
   RC sync() override;
 
@@ -64,7 +64,7 @@ public:
   RC destroy() override;
 
   RC open(const char *left_key, int left_len, bool left_inclusive, const char *right_key, int right_len,
-      bool right_inclusive, vector<int> &attr_lengths, vector<AttrType> &attr_types, int comp_num = 0);
+      bool right_inclusive, vector<int> &attr_lengths, vector<AttrType> &attr_types, vector<Value> &left_values,vector<Value>& right_values ,int comp_num = 0);
 
 private:
   BplusTreeScanner tree_scanner_;

@@ -71,26 +71,35 @@ RC TableMeta::init(int32_t table_id, const char *name, const vector<FieldMeta> *
     fields_.resize(attributes.size() + trx_fields->size());
     for (size_t i = 0; i < trx_fields->size(); i++) {
       const FieldMeta &field_meta = (*trx_fields)[i];
-      fields_[i] = FieldMeta(field_meta.name(), field_meta.type(), field_offset, field_meta.len(), false /*visible*/, field_meta.field_id());
+      fields_[i] = FieldMeta(field_meta.name(), field_meta.type(), field_offset, field_meta.len(), false /*visible*/, field_meta.field_id(),
+                             field_meta.nullable());
       field_offset += field_meta.len();
     }
 
     trx_field_num = static_cast<int>(trx_fields->size());
   } else {
-    fields_.resize(attributes.size());
+    fields_.resize(attributes.size()+1);
   }
 
   for (size_t i = 0; i < attributes.size(); i++) {
     const AttrInfoSqlNode &attr_info = attributes[i];
     // `i` is the col_id of fields[i]
     rc = fields_[i + trx_field_num].init(
-      attr_info.name.c_str(), attr_info.type, field_offset, attr_info.length, true /*visible*/, i);
+      attr_info.name.c_str(), attr_info.type, field_offset, attr_info.length, true /*visible*/, i, attr_info.is_nullable);
     if (OB_FAIL(rc)) {
       LOG_ERROR("Failed to init field meta. table name=%s, field name: %s", name, attr_info.name.c_str());
       return rc;
     }
 
     field_offset += attr_info.length;
+  }
+  /* 添加null位图字段*/
+  rc = fields_[trx_field_num + attributes.size()].init(
+    "null_bitmap", AttrType::INTS, field_offset, 4, false /*visible*/, -1, false /*nullable*/);
+  field_offset += 4;
+  if (OB_FAIL(rc)) {
+    LOG_ERROR("Failed to init null bitmap field meta. table name=%s", name);
+    return rc;
   }
 
   primary_keys_ = primary_keys;
@@ -293,7 +302,7 @@ int TableMeta::deserialize(istream &is)
   record_size_ = fields_.back().offset() + fields_.back().len() - fields_.begin()->offset();
 
   for (const FieldMeta &field_meta : fields_) {
-    if (!field_meta.visible()) {
+    if ((strcmp(field_meta.name(), "null_bitmap")!=0)&& !field_meta.visible()) {
       trx_fields_.push_back(field_meta); // 字段加上trx标识更好
     }
   }

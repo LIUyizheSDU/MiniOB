@@ -92,6 +92,7 @@ public:
   void set_value(const Value &value);
   void set_boolean(bool val);
   void set_date(const char *data, int length);
+  void set_null() { this->attr_type_ = AttrType::NULLS; this->length_ = sizeof(int);this->value_.int_value_ = 0; }
 
   string to_string() const;
 

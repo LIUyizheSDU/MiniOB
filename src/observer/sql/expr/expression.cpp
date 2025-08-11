@@ -196,14 +196,20 @@ RC ComparisonExpr::compare_value(const Value &left, const Value &right, bool &re
     }
     return rc;
   }
-  //-------------------------------------------------------------------------------------
-  //如果左右有一个为浮点数且数值非常大，则说明为NULL（当前尚未实现，用极大值表示），返回false
-  if (left.attr_type() == AttrType::FLOATS && left.get_float() > 1e30) {
-    result = false;
-    return rc;
-  }
-  if (right.attr_type() == AttrType::FLOATS && right.get_float() > 1e30) {
-    result = false;
+  //------------------------------ NULL Comparison ---------------------------------------
+  if(left.attr_type() == AttrType::NULLS || right.attr_type() == AttrType::NULLS) {
+    if (comp_ == CompOp::IS_OP) 
+    {
+      result = (left.attr_type() == AttrType::NULLS && right.attr_type() == AttrType::NULLS);
+    } 
+    else if (comp_ == CompOp::IS_NOT_OP) 
+    {
+      result = !(left.attr_type() == AttrType::NULLS && right.attr_type() == AttrType::NULLS);
+    } 
+    else 
+    {
+      result = false;
+    }
     return rc;
   }
   //-------------------------------------------------------------------------------------
@@ -389,6 +395,9 @@ bool ArithmeticExpr::equal(const Expression &other) const
 }
 AttrType ArithmeticExpr::value_type() const
 {
+  if(left_->value_type() == AttrType::NULLS || (right_ && right_->value_type() == AttrType::NULLS)) {
+    return AttrType::NULLS;
+  }
   if (!right_) {
     return left_->value_type();
   }

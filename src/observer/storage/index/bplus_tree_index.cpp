@@ -96,7 +96,7 @@ RC BplusTreeIndex::close()
   return RC::SUCCESS;
 }
 
-RC BplusTreeIndex::insert_entry(const char *record, const RID *rid)
+RC BplusTreeIndex::insert_entry(const char *record, const RID *rid, vector<Value> &values)
 {
   // int offset = 0;
   // for (const FieldMeta *meta : field_metas_) {
@@ -104,17 +104,17 @@ RC BplusTreeIndex::insert_entry(const char *record, const RID *rid)
   // }
   //return index_handler_.insert_entry(record + field_metas_.offset(), rid);
   check_fields();
-  return index_handler_.insert_entry(record,field_metas_, rid, index_meta_.is_unique());
+  return index_handler_.insert_entry(record,field_metas_, rid, index_meta_.is_unique(), values);
 }
 
-RC BplusTreeIndex::delete_entry(const char *record, const RID *rid)
+RC BplusTreeIndex::delete_entry(const char *record, const RID *rid, vector<Value> &values)
 {
   check_fields();
-  return index_handler_.delete_entry(record, field_metas_, rid);
+  return index_handler_.delete_entry(record, field_metas_, rid, values);
 }
 
 IndexScanner *BplusTreeIndex::create_scanner(
-    const char *left_key, int left_len, bool left_inclusive, const char *right_key, int right_len, bool right_inclusive,int comp_num)
+    const char *left_key, int left_len, bool left_inclusive, const char *right_key, int right_len, bool right_inclusive,int comp_num, vector<Value> &left_values, vector<Value> &right_values)
 {
   BplusTreeIndexScanner *index_scanner = new BplusTreeIndexScanner(index_handler_);
   vector<int> attr_lengths;
@@ -124,8 +124,8 @@ IndexScanner *BplusTreeIndex::create_scanner(
     attr_lengths.push_back(meta->len());
     attr_types.push_back(meta->type());
   }
-
-  RC rc = index_scanner->open(left_key, left_len, left_inclusive, right_key, right_len, right_inclusive, attr_lengths, attr_types, comp_num);
+  /* TODO  加上values的list*/
+  RC rc = index_scanner->open(left_key, left_len, left_inclusive, right_key, right_len, right_inclusive, attr_lengths, attr_types, left_values, right_values, comp_num);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to open index scanner. rc=%d:%s", rc, strrc(rc));
     delete index_scanner;
@@ -142,9 +142,9 @@ BplusTreeIndexScanner::BplusTreeIndexScanner(BplusTreeHandler &tree_handler) : t
 BplusTreeIndexScanner::~BplusTreeIndexScanner() noexcept { tree_scanner_.close(); }
 
 RC BplusTreeIndexScanner::open(
-    const char *left_key, int left_len, bool left_inclusive, const char *right_key, int right_len, bool right_inclusive, vector<int> &attr_lengths, vector<AttrType> &attr_types, int comp_num)
+    const char *left_key, int left_len, bool left_inclusive, const char *right_key, int right_len, bool right_inclusive, vector<int> &attr_lengths, vector<AttrType> &attr_types, vector<Value> &left_values,vector<Value>& right_values , int comp_num)
 {
-  return tree_scanner_.open(left_key, left_len, left_inclusive, right_key, right_len, right_inclusive, attr_lengths, attr_types,  comp_num);
+  return tree_scanner_.open(left_key, left_len, left_inclusive, right_key, right_len, right_inclusive, attr_lengths, attr_types,comp_num, left_values, right_values);
 }
 
 RC BplusTreeIndexScanner::next_entry(RID *rid) { return tree_scanner_.next_entry(*rid); }

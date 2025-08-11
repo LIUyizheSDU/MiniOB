@@ -35,7 +35,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/table/heap_table_engine.h"
 #include "storage/table/lsm_table_engine.h"
 #include "table.h"
-
+#include "common/null_map.h"
 Table::~Table()
 {
 }
@@ -177,14 +177,14 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
 }
 
 RC Table::
-insert_record(Record &record)
+insert_record(Record &record, vector<Value> &values)
 {
-  return engine_->insert_record(record);
+  return engine_->insert_record(record,values);
 }
 
-RC Table::update_record(const Record &old_record, Record &new_record)
+RC Table::update_record(const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
 {
-  return engine_->update_record(old_record, new_record);
+  return engine_->update_record(old_record, new_record, left_values, right_values);
 }
 
 RC Table::visit_record(const RID &rid, function<bool(Record &)> visitor)
@@ -229,10 +229,21 @@ RC Table::modify_record(int value_num, const Value *values,vector<string>& attrs
   memcpy(record_data, old_record.data(), record_size);
   // 复制所有字段的值
   //const int normal_field_start_index = table_meta_.sys_field_num();
+  
+  const FieldMeta *field = table_meta_.field("null_bitmap");
+  int offset = field->offset();
+  NullMap null_map(*((int*)(record_data+offset)));
+
   for (int i = 0; i < value_num && OB_SUCC(rc); i++) {
     const FieldMeta *field = table_meta_.field(attrs[i].c_str());
     const Value &    value = values[i];
-    if (field->type() != value.attr_type()) {
+
+    null_map.set_not_null(field->field_id());
+    if( value.attr_type() == AttrType::NULLS) {
+      null_map.set_null(field->field_id());
+      rc = set_value_to_record(record_data, value, field);
+    }
+    else if (field->type() != value.attr_type()) {
       Value real_value;
       rc = Value::cast_to(value, field->type(), real_value);
       if (OB_FAIL(rc)) {
@@ -250,6 +261,7 @@ RC Table::modify_record(int value_num, const Value *values,vector<string>& attrs
       return rc;
     }
   }
+  memcpy(record_data + offset, null_map.data(), sizeof(int));
   record.set_data_owner(record_data, record_size);
     
   return rc;
@@ -259,7 +271,9 @@ RC Table::make_record(int value_num, const Value *values, Record &record)
 {
   RC rc = RC::SUCCESS;
   // 检查字段类型是否一致
-  if (value_num + table_meta_.sys_field_num() != table_meta_.field_num()) {
+  //+1 是因为需要包含null bitmap字段
+  // 这里的value_num是用户传入的字段个数，不包含null bitmap字段
+  if (value_num + table_meta_.sys_field_num() + 1 != table_meta_.field_num()) {
     LOG_WARN("Input values don't match the table's schema, table name:%s", table_meta_.name());
     return RC::SCHEMA_FIELD_MISSING;
   }
@@ -269,10 +283,19 @@ RC Table::make_record(int value_num, const Value *values, Record &record)
   int   record_size = table_meta_.record_size();
   char *record_data = (char *)malloc(record_size);
   memset(record_data, 0, record_size);
-
+  NullMap null_map(0);
   for (int i = 0; i < value_num && OB_SUCC(rc); i++) {
     const FieldMeta *field = table_meta_.field(i + normal_field_start_index);
     const Value &    value = values[i];
+    if (value.attr_type() == AttrType::NULLS) {
+      // 如果是NULL类型，直接跳过
+      if(!field->nullable()) {
+        LOG_WARN("Field %s does not allow NULL values", field->name());
+        return RC::INVALID_ARGUMENT;
+      }
+      null_map.set_null(field->field_id());
+      continue;
+    }
     if (field->type() != value.attr_type()) {
       Value real_value;
       rc = Value::cast_to(value, field->type(), real_value);
@@ -288,6 +311,15 @@ RC Table::make_record(int value_num, const Value *values, Record &record)
   }
   if (OB_FAIL(rc)) {
     LOG_WARN("failed to make record. table name:%s", table_meta_.name());
+    free(record_data);
+    return rc;
+  }
+  Value null_value;
+  null_value.set_int(null_map.bits());
+  const FieldMeta *null_field = table_meta_.field(table_meta_.field_num() - 1);
+  rc = set_value_to_record(record_data, null_value, null_field);
+  if (OB_FAIL(rc)) {
+    LOG_WARN("failed to set null bitmap. table name:%s", table_meta_.name());
     free(record_data);
     return rc;
   }
@@ -324,9 +356,9 @@ RC Table::create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, c
   return engine_->create_index(trx, field_metas, index_name,is_unique);
 }
 
-RC Table::delete_record(const Record &record)
+RC Table::delete_record(const Record &record, vector<Value> &values)
 {
-  return engine_->delete_record(record);
+  return engine_->delete_record(record,values);
 }
 
 Index *Table::find_index(const char *index_name) const

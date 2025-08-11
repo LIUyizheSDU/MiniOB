@@ -35,7 +35,8 @@ static void wildcard_fields(Table *table, vector<unique_ptr<Expression>> &expres
 {
   const TableMeta &table_meta = table->table_meta();
   const int        field_num  = table_meta.field_num();
-  for (int i = table_meta.sys_field_num(); i < field_num; i++) {
+  // -1 for null bitmap
+  for (int i = table_meta.sys_field_num(); i < field_num-1; i++) {
     Field      field(table, table_meta.field(i));
     FieldExpr *field_expr = new FieldExpr(field);
     field_expr->set_name(field.field_name());

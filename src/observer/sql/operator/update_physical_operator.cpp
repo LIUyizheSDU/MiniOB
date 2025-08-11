@@ -57,7 +57,9 @@ RC UpdatePhysicalOperator::open(Trx *trx)
       LOG_WARN("failed to modify record: %s", strrc(rc));
       return rc;
     }
-    rc = trx_->update_record(table_, record, new_record);
+    vector<Value> old_values;
+    vector<Value> new_values;
+    rc = trx_->update_record(table_, record, new_record, old_values, new_values);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to update record: %s", strrc(rc));
       return rc;

@@ -120,6 +120,10 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         JOIN
         INNER
         UNIQUE
+        NULL_T
+        NOT
+        IS
+        IS_NOT
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -144,6 +148,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   int                                        number;
   float                                      floats;
   bool                                       is_unique;
+  bool                                       is_nullable;
 }
 
 %token <number> NUMBER
@@ -163,6 +168,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <rel_attr>            rel_attr
 %type <attr_infos>          attr_def_list
 %type <attr_info>           attr_def
+%type <is_nullable>         nullable
 %type <value_list>          value_list
 %type <condition_list>      where
 %type <condition_list>      condition_list
@@ -202,7 +208,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 // commands should be a list but I use a single command instead
 %type <sql_node>            commands
 
-%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK
+%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK IS IS_NOT 
 %left '+' '-'
 %left '*' '/'
 %right UMINUS
@@ -377,21 +383,37 @@ attr_def_list:
     ;
     
 attr_def:
-    ID type LBRACE number RBRACE 
+    ID type LBRACE number RBRACE nullable
     {
       $$ = new AttrInfoSqlNode;
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = $4;
+      $$->is_nullable = $6;
     }
-    | ID type
+    | ID type nullable
     {
       $$ = new AttrInfoSqlNode;
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = 4;
+      $$ -> is_nullable = $3;
     }
     ;
+nullable:
+    /* empty */
+    {
+      $$ = true;
+    }
+    | NULL_T
+    {
+      $$ = true;
+    }
+    | NOT NULL_T
+    {
+      $$ = false;
+    }
+
 number:
     NUMBER {$$ = $1;}
     ;
@@ -467,6 +489,10 @@ value:
     |FLOAT {
       $$ = new Value((float)$1);
       @$ = @1;
+    }
+    | NULL_T {
+      $$ = new Value();
+      $$ -> set_null();
     }
     |DATE_STR{
       char *tmp = common::substr($1,1,strlen($1)-2);
@@ -790,6 +816,8 @@ comp_op:
     | NE { $$ = NOT_EQUAL; }
     | LK {$$ = LIKE_OP;}
     | NOT_LK {$$ = NOT_LIKE_OP;}
+    | IS_NOT {$$ = IS_NOT_OP;}
+    | IS {$$ = IS_OP;}
     ;
 
 // your code here

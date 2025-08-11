@@ -163,7 +163,9 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
       if (field_expr == nullptr) {
         continue;
       }
-
+      if(value_expr->get_value().attr_type() == AttrType::NULLS) {
+        continue;
+      }
       const Field &field = field_expr->field();
       index              = table->find_index_by_field(field.field_name());
       if (nullptr != index) {
