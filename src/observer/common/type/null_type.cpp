@@ -61,3 +61,22 @@ RC NULLType::divide(const Value &left, const Value &right, Value &result) const
   return RC::SUCCESS;
 }
 
+int NULLType::compare(const Value &left, const Value &right) const
+{
+  // NULL值总是被认为是不等于任何值的，包括NULL本身
+  // if (left.attr_type() == AttrType::NULLS && right.attr_type() == AttrType::NULLS) {
+  //   return 0;
+  // }
+  //此处只在聚合函数哈希时用，因为NULL也会被聚合，因此将NULL视为相等
+  if (left.attr_type() == AttrType::NULLS && right.attr_type() == AttrType::NULLS) {
+    return 0;
+  }
+  if (left.attr_type() == AttrType::NULLS) {
+    return -1; // NULL小于任何非NULL值
+  }
+  if (right.attr_type() == AttrType::NULLS) {
+    return 1; // 任何非NULL值大于NULL
+  }
+
+  return 0;
+}

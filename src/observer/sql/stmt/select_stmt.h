@@ -44,10 +44,12 @@ public:
 
   vector<unique_ptr<Expression>> &query_expressions() { return query_expressions_; }
   vector<unique_ptr<Expression>> &group_by() { return group_by_; }
+  FilterStmt                    *having_filter() const { return having_filter_; }
 
 private:
   vector<unique_ptr<Expression>> query_expressions_;
   vector<Table *>                tables_;
   FilterStmt                    *filter_stmt_ = nullptr;
+  FilterStmt                    *having_filter_ = nullptr;
   vector<unique_ptr<Expression>> group_by_;
 };

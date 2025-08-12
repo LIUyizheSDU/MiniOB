@@ -612,11 +612,15 @@ RC ArithmeticExpr::try_get_value(Value &value) const
 
 UnboundAggregateExpr::UnboundAggregateExpr(const char *aggregate_name, Expression *child)
     : aggregate_name_(aggregate_name), child_(child)
-{}
+    {
+      std::transform(aggregate_name_.begin(), aggregate_name_.end(), aggregate_name_.begin(), ::toupper);
+    }
 
 UnboundAggregateExpr::UnboundAggregateExpr(const char *aggregate_name, unique_ptr<Expression> child)
     : aggregate_name_(aggregate_name), child_(std::move(child))
-{}
+{
+  std::transform(aggregate_name_.begin(), aggregate_name_.end(), aggregate_name_.begin(), ::toupper);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 AggregateExpr::AggregateExpr(Type type, Expression *child) : aggregate_type_(type), child_(child) {}
@@ -653,6 +657,22 @@ unique_ptr<Aggregator> AggregateExpr::create_aggregator() const
   switch (aggregate_type_) {
     case Type::SUM: {
       aggregator = make_unique<SumAggregator>();
+      break;
+    }
+    case Type::COUNT: {
+      aggregator = make_unique<CountAggregator>();
+      break;
+    }
+    case Type::AVG: {
+      aggregator = make_unique<AvgAggregator>();
+      break;
+    }
+    case Type::MIN: {
+      aggregator = make_unique<MinAggregator>();
+      break;
+    }
+    case Type::MAX: {
+      aggregator = make_unique<MaxAggregator>();
       break;
     }
     default: {

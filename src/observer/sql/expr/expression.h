@@ -148,7 +148,7 @@ public:
   StarExpr(const char *table_name) : table_name_(table_name) {}
   virtual ~StarExpr() = default;
 
-  unique_ptr<Expression> copy() const override { return make_unique<StarExpr>(table_name_.c_str()); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<StarExpr>(table_name_.c_str());ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::STAR; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
@@ -170,7 +170,7 @@ public:
 
   virtual ~UnboundFieldExpr() = default;
 
-  unique_ptr<Expression> copy() const override { return make_unique<UnboundFieldExpr>(table_name_, field_name_); }
+  unique_ptr<Expression> copy() const override { auto ptr =  make_unique<UnboundFieldExpr>(table_name_, field_name_); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::UNBOUND_FIELD; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
@@ -200,7 +200,7 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { return make_unique<FieldExpr>(field_); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<FieldExpr>(field_); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::FIELD; }
   AttrType value_type() const override { return field_.attr_type(); }
@@ -235,7 +235,7 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { return make_unique<ValueExpr>(value_); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<ValueExpr>(value_); ptr->set_name(name()); return ptr; }
 
   RC get_value(const Tuple &tuple, Value &value) const override;
   RC get_column(Chunk &chunk, Column &column) override;
@@ -266,7 +266,7 @@ public:
   CastExpr(unique_ptr<Expression> child, AttrType cast_type);
   virtual ~CastExpr();
 
-  unique_ptr<Expression> copy() const override { return make_unique<CastExpr>(child_->copy(), cast_type_); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<CastExpr>(child_->copy(), cast_type_); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::CAST; }
 
@@ -303,7 +303,9 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    return make_unique<ComparisonExpr>(comp_, left_->copy(), right_->copy());
+    auto ptr = make_unique<ComparisonExpr>(comp_, left_->copy(), right_->copy());
+    ptr->set_name(name());
+    return ptr;
   }
 
   /**
@@ -361,7 +363,9 @@ public:
     for (auto &child : children_) {
       children.emplace_back(child->copy());
     }
-    return make_unique<ConjunctionExpr>(conjunction_type_, children);
+    auto ptr = make_unique<ConjunctionExpr>(conjunction_type_, children);
+    ptr->set_name(name());
+    return ptr;
   }
 
   ExprType type() const override { return ExprType::CONJUNCTION; }
@@ -401,9 +405,13 @@ public:
   unique_ptr<Expression> copy() const override
   {
     if (right_) {
-      return make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), right_->copy());
+      auto ptr = make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), right_->copy());
+      ptr->set_name(name());
+      return ptr;
     } else {
-      return make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), nullptr);
+      auto ptr = make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), nullptr);
+      ptr->set_name(name());
+      return ptr;
     }
   }
 
@@ -455,7 +463,9 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    return make_unique<UnboundAggregateExpr>(aggregate_name_.c_str(), child_->copy());
+    auto ptr = make_unique<UnboundAggregateExpr>(aggregate_name_.c_str(), child_->copy());
+    ptr->set_name(name());
+    return ptr;
   }
 
   const char *aggregate_name() const { return aggregate_name_.c_str(); }
@@ -489,7 +499,7 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { return make_unique<AggregateExpr>(aggregate_type_, child_->copy()); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<AggregateExpr>(aggregate_type_, child_->copy()); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::AGGREGATION; }
 

@@ -49,13 +49,18 @@ RC UpdateStmt::create(Db *db, const UpdateSqlNode &update, Stmt *&stmt)
   // check the fields number
   const Value *values    = update.values.data();
   const int    value_num = static_cast<int>(update.values.size());
-  //int cnt = 0;
+  int cnt = 0;
   for (const string &attr_name : update.attribute_names) {
     const FieldMeta *fieldmeta = table->table_meta().field(attr_name.c_str());
     if (fieldmeta == nullptr) {
       LOG_WARN("no such field in table. table=%s, field=%s", table->name(), attr_name.c_str());
       return RC::SCHEMA_FIELD_MISSING;
     }
+    if (fieldmeta->nullable() == false && values[cnt].attr_type() == AttrType::NULLS) {
+      LOG_WARN("can not set null to non-nullable field. table=%s, field=%s", table->name(), attr_name.c_str());
+      return RC::INVALID_ARGUMENT;
+    }
+    cnt++;
     //check type in the execution stage
 
     // else if (fieldmeta->type() != values[cnt++].attr_type()) {

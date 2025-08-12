@@ -29,6 +29,10 @@ SelectStmt::~SelectStmt()
     delete filter_stmt_;
     filter_stmt_ = nullptr;
   }
+  if(nullptr != having_filter_) {
+    delete having_filter_;
+    having_filter_ = nullptr;
+  }
 }
 
 RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
@@ -102,6 +106,22 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
     return rc;
   }
 
+  FilterStmt *having_stmt = nullptr;
+  if(!select_sql.having.empty()) {
+    rc = FilterStmt::create(db,
+      default_table,
+      &table_map,
+      select_sql.having.data(),
+      static_cast<int>(select_sql.having.size()),
+      having_stmt,
+      &expression_binder
+    );
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("cannot construct having stmt");
+      return rc;
+    }
+  }
+
   // everything alright
   SelectStmt *select_stmt = new SelectStmt();
 
@@ -109,6 +129,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
   select_stmt->query_expressions_.swap(bound_expressions);
   select_stmt->filter_stmt_ = filter_stmt;
   select_stmt->group_by_.swap(group_by_expressions);
+  select_stmt->having_filter_ = having_stmt;
   stmt                      = select_stmt;
   return RC::SUCCESS;
 }

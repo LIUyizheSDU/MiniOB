@@ -87,6 +87,8 @@ public:
     return filter_units_[index]->copy();
   }
 
+  vector<unique_ptr<Expression>> *filter_units()  { return &filter_units_; }
+
 public:
   static RC create(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
       const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt,ExpressionBinder *binder=nullptr);

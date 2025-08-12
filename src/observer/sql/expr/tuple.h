@@ -365,13 +365,26 @@ public:
     ASSERT(cells_.size() == specs_.size(), "cells_.size()=%d, specs_.size()=%d", cells_.size(), specs_.size());
 
     const int size = static_cast<int>(specs_.size());
+    int pos=-1;
+    NullMap nullmap;
     for (int i = 0; i < size; i++) {
       if (specs_[i].equals(spec)) {
         cell = cells_[i];
-        return RC::SUCCESS;
+        pos=i;
+       // return RC::SUCCESS;
+      }
+      if(strcmp("null_bitmap",specs_[i].field_name())==0)
+      {
+        nullmap = NullMap(cells_[i].get_int());
       }
     }
-    return RC::NOTFOUND;
+    if(pos==-1)
+      return RC::NOTFOUND;
+    if(nullmap.is_null(pos))
+    {
+      cell.set_null();
+    }
+    return RC::SUCCESS;
   }
 
   static RC make(const Tuple &tuple, ValueListTuple &value_list)

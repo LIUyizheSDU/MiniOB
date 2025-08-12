@@ -124,6 +124,12 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         NOT
         IS
         IS_NOT
+        AVG
+        COUNT
+        SUM
+        MAX
+        MIN
+        HAVING
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -153,7 +159,14 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 
 %token <number> NUMBER
 %token <floats> FLOAT
-%token <cstring> ID 
+%token <cstring> ID
+/*
+%token <cstring> COUNT
+%token <cstring> SUM
+%token <cstring> AVG
+%token <cstring> MAX
+%token <cstring> MIN
+*/
 %token <cstring> DATE_STR
 %token <cstring> SSS
 //非终结符
@@ -164,6 +177,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <value>               value
 %type <number>              number
 %type <cstring>             relation
+%type <cstring>             agg_name
 %type <comp>                comp_op
 %type <rel_attr>            rel_attr
 %type <attr_infos>          attr_def_list
@@ -173,6 +187,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <condition_list>      where
 %type <condition_list>      condition_list
 %type <condition_list>      on_list
+%type <condition_list>      having_list
 %type <cstring>             storage_format
 %type <key_list>            primary_key
 %type <key_list>            attr_list
@@ -548,7 +563,7 @@ update_stmt:      /*  update 语句的语法解析树*/
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
-    SELECT expression_list FROM rel_list join_list where group_by
+    SELECT expression_list FROM rel_list join_list where group_by having_list
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -574,6 +589,11 @@ select_stmt:        /*  select 语句的语法解析树*/
         $$->selection.relations.insert($$->selection.relations.end(),$5->relations.begin(),$5->relations.end());
         $$->selection.conditions.insert($$->selection.conditions.end(),$5->conditions.begin(),$5->conditions.end());
         delete $5;
+      }
+      if($8 != nullptr)
+      {
+        $$->selection.having.swap(*$8);
+        delete $8;
       }
     }
     ;
@@ -616,6 +636,11 @@ expression:
     | expression '/' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::DIV, $1, $3, sql_string, &@$);
     }
+    | agg_name LBRACE expression RBRACE {
+      $$ = new UnboundAggregateExpr($1,$3);
+      delete[] $1;
+      $$->set_name(token_name(sql_string, &@$));
+    }
     | LBRACE expression RBRACE {
       $$ = $2;
       $$->set_name(token_name(sql_string, &@$));
@@ -643,7 +668,27 @@ expression:
       $$->set_name(token_name(sql_string, &@$));
     }
     ;
-
+agg_name:
+  COUNT {
+    $$ = new char [6];
+    strcpy($$,"count");
+  }
+  | AVG {
+    $$ = new char [6];
+    strcpy($$,"avg");
+  }
+  | SUM {
+    $$ = new char [6];
+    strcpy($$,"sum");
+  }
+  | MAX {
+    $$ = new char [6];
+    strcpy($$,"max");
+  }
+  | MIN {
+   $$ = new char [6];
+    strcpy($$,"min");
+  }
 rel_attr:
     ID {
       $$ = new RelAttrSqlNode;
@@ -748,57 +793,6 @@ condition_list:
     }
     ;
 condition:
-/*
-    rel_attr comp_op value
-    {
-      $$ = new ConditionSqlNode;
-      $$->left_type = 1;
-      $$->left_attr = *$1;
-      $$->right_type = 0;
-      $$->right_value = *$3;
-      $$->comp = $2;
-
-      delete $1;
-      delete $3;
-    }
-    | value comp_op value 
-    {
-      $$ = new ConditionSqlNode;
-      $$->left_type = 0;
-      $$->left_value = *$1;
-      $$->right_type = 0;
-      $$->right_value = *$3;
-      $$->comp = $2;
-
-      delete $1;
-      delete $3;
-    }
-    | rel_attr comp_op rel_attr
-    {
-      $$ = new ConditionSqlNode;
-      $$->left_type = 1;
-      $$->left_attr = *$1;
-      $$->right_type = 1;
-      $$->right_attr = *$3;
-      $$->comp = $2;
-
-      delete $1;
-      delete $3;
-    }
-    | value comp_op rel_attr
-    {
-      $$ = new ConditionSqlNode;
-      $$->left_type = 0;
-      $$->left_value = *$1;
-      $$->right_type = 1;
-      $$->right_attr = *$3;
-      $$->comp = $2;
-
-      delete $1;
-      delete $3;
-    }
-    | 
-    */
     expression 
     {
       $$ = new ConditionSqlNode;
@@ -826,7 +820,22 @@ group_by:
     {
       $$ = nullptr;
     }
+    | GROUP BY expression_list
+    {
+      $$ = $3;
+    }
     ;
+having_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | HAVING condition_list
+    {
+      $$ = $2;
+    }
+
+
 load_data_stmt:
     LOAD DATA INFILE SSS INTO TABLE ID 
     {

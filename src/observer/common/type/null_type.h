@@ -31,6 +31,7 @@ public:
   RC negative(const Value &val, Value &result) const override;
  RC divide(const Value &left, const Value &right, Value &result) const override;
   RC to_string(const Value &val, string &result) const override;
+  int compare(const Value &left, const Value &right) const ;
 //   RC MaxValue(Value &result) const override;
 //   RC MinValue(Value &result) const override;
 };

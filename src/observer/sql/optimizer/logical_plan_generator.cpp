@@ -129,7 +129,7 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
 
     last_oper = &predicate_oper;
   }
-
+ 
   unique_ptr<LogicalOperator> group_by_oper;
   rc = create_group_by_plan(select_stmt, group_by_oper);
   if (OB_FAIL(rc)) {
@@ -144,6 +144,27 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
 
     last_oper = &group_by_oper;
   }
+
+  unique_ptr<LogicalOperator> having_oper=nullptr;
+  if(select_stmt->having_filter()) {
+    if(group_by_oper.get() == nullptr) {
+      LOG_WARN("group by operator is null, but having filter exists");
+      return RC::INVALID_ARGUMENT;
+    }
+    RC rc = create_plan(select_stmt->having_filter(), having_oper);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to create having logical plan. rc=%s", strrc(rc));
+      return rc;
+    }
+    // having_oper->add_child(std::move(group_by_oper));
+    if(having_oper) {
+      if (*last_oper) {
+        having_oper->add_child(std::move(*last_oper));
+      }
+      last_oper = &having_oper;
+    }
+  }
+
 
   auto project_oper = make_unique<ProjectLogicalOperator>(std::move(select_stmt->query_expressions()));
   if (*last_oper) {
@@ -312,7 +333,11 @@ RC LogicalPlanGenerator::create_plan(ExplainStmt *explain_stmt, unique_ptr<Logic
   logical_operator->add_child(std::move(child_oper));
   return rc;
 }
+/*
+此处还要添加having语句的实现
+把having 的filter stmt变成predicate oper 直接加在顶上即可
 
+*/
 RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_ptr<LogicalOperator> &logical_operator)
 {
   vector<unique_ptr<Expression>> &group_by_expressions = select_stmt->group_by();
@@ -372,6 +397,12 @@ RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_pt
   for (unique_ptr<Expression> &expression : query_expressions) {
     collector(expression);
   }
+  // having中的聚合函数也要collect
+  if (select_stmt->having_filter()) {
+    for (unique_ptr<Expression> &expression : *(select_stmt->having_filter()->filter_units())) {
+      collector(expression);
+    }
+  }
 
   if (group_by_expressions.empty() && aggregate_expressions.empty()) {
     // 既没有group by也没有聚合函数，不需要group by
@@ -387,6 +418,21 @@ RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_pt
 
   auto group_by_oper = make_unique<GroupByLogicalOperator>(std::move(group_by_expressions),
                                                            std::move(aggregate_expressions));
+  // unique_ptr<LogicalOperator> having_oper=nullptr;
+  // if(select_stmt->having_filter()) {
+  //   RC rc = create_plan(select_stmt->having_filter(), having_oper);
+  //   if (rc != RC::SUCCESS) {
+  //     LOG_WARN("failed to create having logical plan. rc=%s", strrc(rc));
+  //     return rc;
+  //   }
+  //   having_oper->add_child(std::move(group_by_oper));
+  // }
+  // if(having_oper) {
+  //   logical_operator = std::move(having_oper);
+  // }
+  // else {
+  //   logical_operator = std::move(group_by_oper);
+  // }
   logical_operator = std::move(group_by_oper);
   return RC::SUCCESS;
 }
