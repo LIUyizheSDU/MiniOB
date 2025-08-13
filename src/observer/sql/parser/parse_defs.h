@@ -95,6 +95,7 @@ struct SelectSqlNode
   vector<ConditionSqlNode>       conditions;   ///< 查询条件，使用AND串联起来多个条件
   vector<unique_ptr<Expression>> group_by;     ///< group by clause
   vector<ConditionSqlNode>       having;       ///< having clause
+  vector<pair<unique_ptr<Expression>, bool>> order_by;     ///< order by clause
 };
 
 /**
@@ -135,7 +136,7 @@ struct UpdateSqlNode
 {
   string                   relation_name;   ///< Relation to update
   vector<string>           attribute_names;  ///< 更新的字段，仅支持一个字段
-  vector<Value>            values;           ///< 更新的值，仅支持一个字段
+  vector<Value>            values;           
   vector<ConditionSqlNode> conditions;
 };
 

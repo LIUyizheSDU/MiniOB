@@ -130,6 +130,8 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         MAX
         MIN
         HAVING
+        ORDER_BY
+        ASC
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -155,6 +157,8 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   float                                      floats;
   bool                                       is_unique;
   bool                                       is_nullable;
+  vector<pair<unique_ptr<Expression>,bool>> *                order_by; 
+
 }
 
 %token <number> NUMBER
@@ -185,6 +189,9 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <is_nullable>         nullable
 %type <value_list>          value_list
 %type <condition_list>      where
+%type <order_by>            odlist
+%type <order_by>            order_by_list
+
 %type <condition_list>      condition_list
 %type <condition_list>      on_list
 %type <condition_list>      having_list
@@ -563,7 +570,7 @@ update_stmt:      /*  update 语句的语法解析树*/
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
-    SELECT expression_list FROM rel_list join_list where group_by having_list
+    SELECT expression_list FROM rel_list join_list where group_by having_list order_by_list
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -595,8 +602,62 @@ select_stmt:        /*  select 语句的语法解析树*/
         $$->selection.having.swap(*$8);
         delete $8;
       }
+      if($9 != nullptr)
+      {
+        $$->selection.order_by.swap(*$9);
+        delete $9;
+      }
     }
     ;
+
+order_by_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | ORDER_BY odlist
+    {
+      $$ = $2;
+    }
+
+odlist:
+    expression ASC
+    {
+      $$ = new vector<pair<unique_ptr<Expression>,bool>>;
+      unique_ptr<Expression> ptr($1);
+      $$->push_back({std::move(ptr),true});
+    }
+    | expression
+    {
+      $$ = new vector<pair<unique_ptr<Expression>,bool>>;
+      unique_ptr<Expression> ptr($1);
+      $$->push_back({std::move(ptr),true});
+    }
+    | expression DESC
+    {
+      $$ = new vector<pair<unique_ptr<Expression>,bool>>;
+      unique_ptr<Expression> ptr($1);
+      $$->push_back({std::move(ptr),false});
+    }
+    | odlist COMMA expression ASC
+    {
+      $$ = $1;
+      unique_ptr<Expression> ptr($3);
+      $$->push_back({std::move(ptr),true});
+    }
+    | odlist COMMA expression 
+    {
+      $$ = $1;
+      unique_ptr<Expression> ptr($3);
+      $$->push_back({std::move(ptr),true});
+    }
+    | odlist COMMA expression DESC
+    {
+      $$ = $1;
+      unique_ptr<Expression> ptr($3);
+      $$->push_back({std::move(ptr),false});
+    }
+
 calc_stmt:
     CALC expression_list
     {

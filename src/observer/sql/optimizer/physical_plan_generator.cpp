@@ -45,6 +45,8 @@ See the Mulan PSL v2 for more details. */
 #include "sql/operator/scalar_group_by_physical_operator.h"
 #include "sql/operator/table_scan_vec_physical_operator.h"
 #include "sql/optimizer/physical_plan_generator.h"
+#include "sql/operator/order_by_logical_operator.h"
+#include "sql/operator/order_by_physical_operator.h"
 #include "physical_plan_generator.h"
 
 using namespace std;
@@ -90,6 +92,10 @@ RC PhysicalPlanGenerator::create(LogicalOperator &logical_operator, unique_ptr<P
 
     case LogicalOperatorType::GROUP_BY: {
       return create_plan(static_cast<GroupByLogicalOperator &>(logical_operator), oper, session);
+    } break;
+
+    case LogicalOperatorType::ORDER_BY: {
+      return create_plan(static_cast<OrderByLogicalOperator &>(logical_operator), oper, session);
     } break;
 
     default: {
@@ -371,6 +377,31 @@ RC PhysicalPlanGenerator::create_plan(CalcLogicalOperator &logical_oper, unique_
 
   CalcPhysicalOperator *calc_oper = new CalcPhysicalOperator(std::move(logical_oper.expressions()));
   oper.reset(calc_oper);
+  return rc;
+}
+
+RC PhysicalPlanGenerator::create_plan(OrderByLogicalOperator &logical_oper, unique_ptr<PhysicalOperator> &oper, Session* session)
+{
+  RC rc = RC::SUCCESS;
+  // oper = make_unique<OrderByPhysicalOperator>(std::move(logical_oper.order_by()));
+  vector<unique_ptr<LogicalOperator>>& children_opers = logical_oper.children();
+  if(children_opers.size()!=1)
+  {
+    LOG_WARN("order by operator should have 1 child");
+    return RC::INTERNAL;
+  }
+  unique_ptr<PhysicalOperator> child_physical_oper;
+  rc = create(*children_opers.front(), child_physical_oper, session);
+  if (OB_FAIL(rc)) {
+    LOG_WARN("failed to create child physical operator of order by operator. rc=%s", strrc(rc));
+    return rc;
+  }
+
+  OrderByPhysicalOperator *order_by_oper = new OrderByPhysicalOperator(std::move(logical_oper.order_by()));
+  oper.reset(order_by_oper);
+  // OrderByPhysicalOperator *order_by_oper = new OrderByPhysicalOperator(std::move(logical_oper.order_by_expressions()));
+  // oper.reset(order_by_oper);
+  oper->add_child(std::move(child_physical_oper));
   return rc;
 }
 

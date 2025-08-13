@@ -72,6 +72,9 @@ int DateType::compare(const Value &left, const Value &right) const
 {
   // ASSERT(left.attr_type() == AttrType::DATES, "left type is not date");
   // ASSERT(right.attr_type() == AttrType::DATES, "right type is not date");
+  if (right.attr_type() == AttrType::NULLS) {
+    return left.attr_type() == AttrType::NULLS ? 0 : 1; // NULL < any non-NULL
+  }
   if(left.attr_type() != AttrType::DATES || right.attr_type() != AttrType::DATES) {
     LOG_WARN("compare error, left type: %d, right type: %d", (int)left.attr_type(), (int)right.attr_type());
     return INT32_MAX;

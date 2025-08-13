@@ -106,6 +106,8 @@ CALC                                    RETURN_TOKEN(CALC);
 FROM                                    RETURN_TOKEN(FROM);
 WHERE                                   RETURN_TOKEN(WHERE);
 HAVING                                  RETURN_TOKEN(HAVING);
+ORDER{WHITE_SPACE}BY                    RETURN_TOKEN(ORDER_BY);
+ASC                                     RETURN_TOKEN(ASC);                                   
 JOIN                                    RETURN_TOKEN(JOIN);
 INNER                                   RETURN_TOKEN(INNER);
 AND                                     RETURN_TOKEN(AND);

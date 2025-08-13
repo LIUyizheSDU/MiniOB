@@ -20,6 +20,9 @@ int FloatType::compare(const Value &left, const Value &right) const
 {
   ASSERT(left.attr_type() == AttrType::FLOATS, "left type is not float");
  // ASSERT(right.attr_type() == AttrType::INTS || right.attr_type() == AttrType::FLOATS, "right type is not numeric");
+  if (right.attr_type() == AttrType::NULLS) {
+    return left.attr_type() == AttrType::NULLS ? 0 : 1; // NULL < any non-NULL
+  }
   float left_val  = left.get_float();
   float right_val = right.get_float();
   return common::compare_float((void *)&left_val, (void *)&right_val);

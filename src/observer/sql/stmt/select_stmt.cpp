@@ -86,6 +86,18 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
     }
   }
 
+  vector<pair<unique_ptr<Expression>, bool>> order_by_expressions;
+  vector<unique_ptr<Expression>> order_by_expressions_tmp;
+  for (auto &[expression, is_asc] : select_sql.order_by) {
+    RC rc = expression_binder.bind_expression(expression, order_by_expressions_tmp);
+    if (OB_FAIL(rc)) {
+      LOG_INFO("bind expression failed. rc=%s", strrc(rc));
+      return rc;
+    }
+    order_by_expressions.emplace_back(make_pair(std::move(order_by_expressions_tmp.back()), is_asc));
+  }
+  
+
   Table *default_table = nullptr;
   if (tables.size() == 1) {
     default_table = tables[0];
@@ -130,6 +142,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
   select_stmt->filter_stmt_ = filter_stmt;
   select_stmt->group_by_.swap(group_by_expressions);
   select_stmt->having_filter_ = having_stmt;
+  select_stmt->order_by_.swap(order_by_expressions);
   stmt                      = select_stmt;
   return RC::SUCCESS;
 }
