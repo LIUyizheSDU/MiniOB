@@ -55,6 +55,10 @@ enum CompOp
   NOT_LIKE_OP,     ///< "NOT LIKE"
   IS_OP,          ///< "IS"
   IS_NOT_OP,      ///< "IS NOT"
+  IN_OP,          ///< "IN"
+  NOT_IN_OP,     ///< "NOT IN"
+  EXISTS_OP,
+  NOT_EXISTS_OP,
   NO_OP
 };
 

@@ -75,7 +75,7 @@ class FilterStmt
 {
 public:
   FilterStmt() = default;
- // virtual ~FilterStmt();
+  //virtual ~FilterStmt();
 
 public:
   const int filter_unit_count() const { return filter_units_.size(); }
@@ -91,7 +91,7 @@ public:
 
 public:
   static RC create(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
-      const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt,ExpressionBinder *binder=nullptr);
+      const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt,BinderContext binder_context = BinderContext());
 
   // static RC create_filter_unit(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
   //     const ConditionSqlNode &condition, FilterUnit *&filter_unit);

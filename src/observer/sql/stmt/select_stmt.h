@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/sys/rc.h"
 #include "sql/stmt/stmt.h"
 #include "storage/field/field.h"
-
+#include "sql/parser/expression_binder.h"
 class FieldMeta;
 class FilterStmt;
 class Db;
@@ -36,7 +36,7 @@ public:
   StmtType type() const override { return StmtType::SELECT; }
 
 public:
-  static RC create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt);
+  static RC create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderContext binder_context=BinderContext());
 
 public:
   const vector<Table *> &tables() const { return tables_; }

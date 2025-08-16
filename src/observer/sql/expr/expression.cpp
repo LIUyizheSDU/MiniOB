@@ -266,19 +266,121 @@ RC ComparisonExpr::try_get_value(Value &cell) const
 
 RC ComparisonExpr::get_value(const Tuple &tuple, Value &value) const
 {
+  
   Value left_value;
   Value right_value;
+  RC rc = RC::SUCCESS;
+  if(left_ == nullptr) {
 
-  RC rc = left_->get_value(tuple, left_value);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
+    ASSERT(comp_==CompOp::EXISTS_OP || comp_==CompOp::NOT_EXISTS_OP,"no left while comp is not Exists");
+    rc = right_->get_value(tuple, right_value);
+    if (rc == RC::MULTI_COLUMN_SUBQUERY || rc== RC::SUCCESS)
+    {
+      value.set_boolean(comp_ == CompOp::EXISTS_OP);
+    }
+    static_cast<SubqueryExpr *>(right_.get())->close();
     return rc;
   }
-  rc = right_->get_value(tuple, right_value);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
-    return rc;
+  else if(left_->type()==ExprType::SUBQUERY ) {//&& right_->type()==ExprType::SUBQUERY) {
+    rc = left_->get_value(tuple, left_value);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
+      static_cast<SubqueryExpr *>(left_.get())->close();
+      return rc;
+    }
+    rc = left_->get_value(tuple,left_value);
+    if (rc != RC::RECORD_EOF)
+    {
+      LOG_WARN("left subquery must return one row");
+      static_cast<SubqueryExpr *>(left_.get())->close();
+      return RC::SUBQUERY_INVALID_ROW_NUM;
+    }
   }
+  else if(left_->type() == ExprType::VALUE_LIST) {
+    return RC::UNSUPPORTED;
+  }
+  else 
+  {
+    rc = left_->get_value(tuple, left_value);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
+      return rc;
+    }
+  }
+  ASSERT(comp_!=CompOp::EXISTS_OP && comp_!=CompOp::NOT_EXISTS_OP,"comp is Exists but left is not nullptr");
+
+  if(comp_==CompOp::IN_OP || comp_==CompOp::NOT_IN_OP) {
+    ASSERT(right_->type()==ExprType::SUBQUERY || right_->type()==ExprType::VALUE_LIST,
+             "IN_OP or NOT_IN_OP must have subquery or value_list on right");
+    if(left_value.attr_type()==AttrType::NULLS) {
+      value.set_boolean(false);
+      return rc;
+    }
+    while(rc==RC::SUCCESS)
+    {
+        rc = right_->get_value(tuple, right_value);
+        if(rc == RC::RECORD_EOF) {
+            rc = RC::SUCCESS;
+            break;
+        }
+        else if(rc != RC::SUCCESS)
+        {
+            LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
+            return rc;
+        }
+        int cmp = left_value.compare(right_value);
+        if(cmp==0)
+        {
+            value.set_boolean(CompOp::IN_OP == comp_);
+            if(right_->type() == ExprType::SUBQUERY)
+              static_cast<SubqueryExpr *>(right_.get())->close();
+            else if(right_->type() == ExprType::VALUE_LIST)
+              static_cast<ValueListExpr *>(right_.get())->close();
+            return rc;
+        }
+        
+    }
+    value.set_boolean(comp_ == CompOp::NOT_IN_OP);
+    return rc;
+      
+  }
+  ASSERT(right_->type() != ExprType::VALUE_LIST, "right expression must not be VALUE_LIST for comparison");
+
+
+  if(right_->type() == ExprType::SUBQUERY) {
+    rc = right_->get_value(tuple, right_value);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
+      static_cast<SubqueryExpr *>(right_.get())->close();
+      return rc;
+    }
+    rc = right_->get_value(tuple, right_value);
+    if(rc!=RC::RECORD_EOF) {
+      LOG_WARN("right subquery must return one row");
+      static_cast<SubqueryExpr *>(right_.get())->close();
+      return RC::SUBQUERY_INVALID_ROW_NUM;
+    }
+  }
+  else 
+  {
+    rc = right_->get_value(tuple, right_value);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
+      return rc;
+    }
+  }
+
+
+  // rc = left_->get_value(tuple, left_value);
+  // if (rc != RC::SUCCESS) {
+  //   LOG_WARN("failed to get value of left expression. rc=%s", strrc(rc));
+  //   return rc;
+  // }
+  // rc = right_->get_value(tuple, right_value);
+  // if (rc != RC::SUCCESS) {
+  //   LOG_WARN("failed to get value of right expression. rc=%s", strrc(rc));
+  //   return rc;
+  // }
 
   bool bool_value = false;
 
@@ -705,4 +807,157 @@ RC AggregateExpr::type_from_string(const char *type_str, AggregateExpr::Type &ty
     rc = RC::INVALID_ARGUMENT;
   }
   return rc;
+}
+
+
+#include "sql/parser/parse_defs.h"
+#include "sql/stmt/select_stmt.h"
+#include "sql/operator/logical_operator.h"
+#include "sql/operator/physical_operator.h"
+#include "storage/trx/trx.h"
+
+RC SubqueryExpr::get_value(const Tuple &tuple, Value &value) const
+{
+  RC rc = RC::SUCCESS;
+  if(!physical_operator_) {
+    LOG_WARN("Subquery expression is not initialized with a physical operator");
+    return RC::INVALID_ARGUMENT;
+  }
+
+  physical_operator_->set_outer_tuple(&tuple);
+  if(!is_open){
+    physical_operator_->open(trx_);
+    is_open = true;
+  }
+  rc = physical_operator_->next();
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to get next tuple from physical operator. rc=%s", strrc(rc));
+    physical_operator_->close();
+    is_open = false;
+    return rc;
+  }
+
+  Tuple *current_tuple = nullptr;
+  current_tuple = physical_operator_->current_tuple();
+  if(!current_tuple) {
+    LOG_WARN("failed to get current tuple from physical operator");
+    physical_operator_->close();
+    is_open=false;
+    return RC::INVALID_ARGUMENT;
+  }
+
+  
+  rc = current_tuple->cell_at(0,value);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to get cell at index 0 from current tuple");
+    physical_operator_->close();
+    is_open = false;
+    return rc;
+  }
+  if(current_tuple->cell_num()!=1)
+  {
+    LOG_WARN("subquery expression must return exactly one column");
+    physical_operator_->close();
+    is_open = false;
+    return RC::MULTI_COLUMN_SUBQUERY;
+  }
+  return RC::SUCCESS;
+}
+
+
+RC SubqueryExpr::try_get_value(Value &value) const
+{
+  RC rc = RC::SUCCESS;
+  if(!physical_operator_) {
+    LOG_WARN("Subquery expression is not initialized with a physical operator");
+    return RC::INVALID_ARGUMENT;
+  }
+
+  physical_operator_->set_outer_tuple(nullptr);
+  if(!is_open){
+    physical_operator_->open(trx_);
+    is_open = true;
+  }
+  rc = physical_operator_->next();
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to get next tuple from physical operator. rc=%s", strrc(rc));
+    physical_operator_->close();
+    is_open = false;
+    return rc;
+  }
+
+  Tuple *current_tuple = nullptr;
+  current_tuple = physical_operator_->current_tuple();
+  if(!current_tuple) {
+    LOG_WARN("failed to get current tuple from physical operator");
+    physical_operator_->close();
+    is_open=false;
+    return RC::INVALID_ARGUMENT;
+  }
+
+  
+  rc = current_tuple->cell_at(0,value);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to get cell at index 0 from current tuple");
+    physical_operator_->close();
+    is_open = false;
+    return rc;
+  }
+  if(current_tuple->cell_num()!=1)
+  {
+    LOG_WARN("subquery expression must return exactly one column");
+    physical_operator_->close();
+    is_open = false;
+    return RC::MULTI_COLUMN_SUBQUERY;
+  }
+  return RC::SUCCESS;
+}
+
+
+
+void SubqueryExpr::close()
+{
+  if(physical_operator_) {
+    physical_operator_->close();
+    is_open = false;
+  }
+}
+
+SubqueryExpr:: ~SubqueryExpr() {
+  if(physical_operator_) {
+    physical_operator_->close();
+    physical_operator_.reset();
+  }
+  if(select_sql_node_) {
+    delete select_sql_node_;
+  }
+}
+
+
+
+unique_ptr<Expression> SubqueryExpr::copy() const
+  {
+    auto ptr = make_unique<SubqueryExpr>(select_sql_node_);
+    select_sql_node_ = nullptr; // Prevent double deletion
+    ptr->set_name(name());
+    ptr->select_stmt_ = select_stmt_;
+    ptr->logical_operator_ = logical_operator_;
+    ptr->physical_operator_ = physical_operator_;
+    return ptr;
+  }
+
+
+void SubqueryExpr::set_stmt(SelectStmt* stmt)
+{
+   select_stmt_=std::shared_ptr<SelectStmt>(stmt);
+}
+
+void SubqueryExpr::set_logical_oper(LogicalOperator* logical_oper)
+{
+  logical_operator_ = std::shared_ptr<LogicalOperator>(logical_oper);
+}
+
+void SubqueryExpr::set_physical_oper(PhysicalOperator* physical_oper)
+{
+  physical_operator_ = std::shared_ptr<PhysicalOperator>(physical_oper);
 }

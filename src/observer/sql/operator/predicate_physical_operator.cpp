@@ -39,15 +39,27 @@ RC PredicatePhysicalOperator::next()
   PhysicalOperator *oper = children_.front().get();
 
   while (RC::SUCCESS == (rc = oper->next())) {
-    Tuple *tuple = oper->current_tuple();
+    Tuple *tuple = oper->current_tuple(); 
     if (nullptr == tuple) {
       rc = RC::INTERNAL;
       LOG_WARN("failed to get tuple from operator");
       break;
     }
-
+    Tuple* final_tuple = tuple;
+    Tuple* joined_tuple = nullptr;
+    if(outer_tuple_) {
+      final_tuple = new JoinedTuple();
+      joined_tuple = final_tuple;
+      static_cast<JoinedTuple *>(final_tuple)->set_right(tuple);
+      static_cast<JoinedTuple *>(final_tuple)->set_left(const_cast<Tuple *>(outer_tuple_));
+    }
     Value value;
-    rc = expression_->get_value(*tuple, value);
+    rc = expression_->get_value(*final_tuple, value);
+    if(joined_tuple)
+    {
+      delete joined_tuple;
+      joined_tuple=nullptr;
+    }
     if (rc != RC::SUCCESS) {
       return rc;
     }

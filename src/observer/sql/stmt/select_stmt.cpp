@@ -18,7 +18,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/stmt/filter_stmt.h"
 #include "storage/db/db.h"
 #include "storage/table/table.h"
-#include "sql/parser/expression_binder.h"
+
 
 using namespace std;
 using namespace common;
@@ -35,14 +35,14 @@ SelectStmt::~SelectStmt()
   }
 }
 
-RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
+RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderContext binder_context)
 {
   if (nullptr == db) {
     LOG_WARN("invalid argument. db is null");
     return RC::INVALID_ARGUMENT;
   }
 
-  BinderContext binder_context;
+  BinderContext tmp_binder_context;
 
   // collect tables in `from` statement
   vector<Table *>                tables;
@@ -60,6 +60,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
       return RC::SCHEMA_TABLE_NOT_EXIST;
     }
 
+    tmp_binder_context.add_table(table);
     binder_context.add_table(table);
     tables.push_back(table);
     table_map.insert({table_name, table});
@@ -67,7 +68,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
 
   // collect query fields in `select` statement
   vector<unique_ptr<Expression>> bound_expressions;
-  ExpressionBinder expression_binder(binder_context);
+  ExpressionBinder expression_binder(tmp_binder_context);
   
   for (unique_ptr<Expression> &expression : select_sql.expressions) {
     RC rc = expression_binder.bind_expression(expression, bound_expressions);
@@ -111,7 +112,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
       select_sql.conditions.data(),
       static_cast<int>(select_sql.conditions.size()),
       filter_stmt, 
-      &expression_binder
+      binder_context
     );
   if (rc != RC::SUCCESS) {
     LOG_WARN("cannot construct filter stmt");
@@ -126,7 +127,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
       select_sql.having.data(),
       static_cast<int>(select_sql.having.size()),
       having_stmt,
-      &expression_binder
+      tmp_binder_context
     );
     if (rc != RC::SUCCESS) {
       LOG_WARN("cannot construct having stmt");

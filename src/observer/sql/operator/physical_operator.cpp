@@ -41,3 +41,12 @@ string physical_operator_type_name(PhysicalOperatorType type)
 string PhysicalOperator::name() const { return physical_operator_type_name(type()); }
 
 string PhysicalOperator::param() const { return ""; }
+
+RC PhysicalOperator::set_outer_tuple(const Tuple *outer_tuple)
+{
+  outer_tuple_ = outer_tuple;
+  for (auto &child : children_) {
+    child->set_outer_tuple(outer_tuple);
+  }
+  return RC::SUCCESS;
+}

@@ -47,6 +47,9 @@ enum class ExprType
   CONJUNCTION,  ///< 多个表达式使用同一种关系(AND或OR)来联结
   ARITHMETIC,   ///< 算术运算
   AGGREGATION,  ///< 聚合运算
+  SUBQUERY,
+  VALUE_LIST
+
 };
 
 /**
@@ -524,4 +527,73 @@ public:
 private:
   Type                   aggregate_type_;
   unique_ptr<Expression> child_;
+};
+
+
+
+class PhysicalOperator;
+class LogicalOperator;
+class SelectStmt;
+class SelectSqlNode;
+class ParsedSqlNode;
+class Trx;
+class SubqueryExpr : public Expression
+{
+  public:
+  SubqueryExpr(ParsedSqlNode *select_sql_node)
+      : select_sql_node_(select_sql_node) {}
+
+  ~SubqueryExpr() override;
+
+  ExprType type() const override { return ExprType::SUBQUERY; }
+
+  ParsedSqlNode* select_sql_node() const { return select_sql_node_; }
+  shared_ptr<SelectStmt> select_stmt() const { return select_stmt_; }
+  shared_ptr<LogicalOperator> logical_operator() const { return logical_operator_; }
+  shared_ptr<PhysicalOperator> physical_operator() const { return physical_operator_; }
+
+  void close();
+  void set_trx(Trx* trx) { this->trx_ = trx; }
+
+  AttrType value_type() const override { return AttrType::UNDEFINED; }
+
+  unique_ptr<Expression> copy() const override;
+
+  void set_stmt(SelectStmt* stmt); 
+  
+  void set_logical_oper(LogicalOperator* logical_oper);
+  void set_physical_oper(PhysicalOperator* physical_oper);
+
+  RC get_value(const Tuple &tuple, Value &value) const override;
+  RC try_get_value(Value &value) const override;
+
+  private:
+  mutable ParsedSqlNode* select_sql_node_ = nullptr;  ///< 子查询的SQL语句
+  shared_ptr<SelectStmt> select_stmt_ = nullptr;  ///< 子查询的SELECT语句
+  shared_ptr<LogicalOperator> logical_operator_ = nullptr;  ///< 子查询的逻辑算子
+  shared_ptr<PhysicalOperator> physical_operator_ = nullptr;  ///< 子查询的物理算子
+  mutable bool is_open = false;
+  mutable Trx* trx_ = nullptr;
+
+};
+
+class ValueListExpr:public Expression
+{
+  public:
+  ValueListExpr() = default;
+  ValueListExpr(const vector<Value> &values) : values_(values) {}
+  void swap(vector<Value> &other) {
+    values_.swap(other);
+  }
+  ExprType type() const override { return ExprType::VALUE_LIST; }
+  vector<Value> &values() { return values_; }
+  AttrType value_type() const override { if(values_.empty()) return AttrType::UNDEFINED; else return values_[0].attr_type(); }
+  RC get_value(const Tuple &tuple, Value &value) const override{ if(current_get_idx_ < values_.size()) { value = values_[current_get_idx_++]; return RC::SUCCESS; }current_get_idx_ = 0; return RC::RECORD_EOF; }
+  RC try_get_value(Value &value) const override{ if(current_get_idx_ < values_.size()) { value = values_[current_get_idx_++]; return RC::SUCCESS; }current_get_idx_=0; return RC::RECORD_EOF; }
+  void close() const {current_get_idx_ = 0;}
+  unique_ptr<Expression> copy() const override {auto ptr =  make_unique<ValueListExpr>(values_); ptr->set_name(name()); return ptr; }
+
+  private:
+  vector<Value> values_;
+  mutable int current_get_idx_ = 0;
 };

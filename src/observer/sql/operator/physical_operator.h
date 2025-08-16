@@ -83,9 +83,10 @@ public:
   virtual RC next() { return RC::UNIMPLEMENTED; }
   virtual RC next(Chunk &chunk) { return RC::UNIMPLEMENTED; }
   virtual RC close() = 0;
-
+  
   virtual Tuple *current_tuple() { return nullptr; }
-
+  virtual RC set_outer_tuple(const Tuple *outer_tuple);
+  
   virtual RC tuple_schema(TupleSchema &schema) const { return RC::UNIMPLEMENTED; }
 
   void add_child(unique_ptr<PhysicalOperator> oper) { children_.emplace_back(std::move(oper)); }
@@ -94,4 +95,5 @@ public:
 
 protected:
   vector<unique_ptr<PhysicalOperator>> children_;
+  const Tuple* outer_tuple_ = nullptr;
 };

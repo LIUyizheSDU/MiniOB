@@ -161,6 +161,19 @@ RC PlainCommunicator::write_debug(SessionEvent *request, bool &need_disconnect)
 RC PlainCommunicator::write_result(SessionEvent *event, bool &need_disconnect)
 {
   RC rc = write_result_internal(event, need_disconnect);
+  if(rc==RC::SUBQUERY_INVALID_ROW_NUM || rc==RC::MULTI_COLUMN_SUBQUERY) {
+
+    writer_->clear();
+    event->sql_result()->set_return_code(rc);
+    rc = write_state(event, need_disconnect);
+    if(rc != RC::SUCCESS) {
+      LOG_WARN("failed to write state to client. rc=%s", strrc(rc));
+      need_disconnect = true;
+      return rc;
+    } 
+    need_disconnect = false;
+    event->sql_result()->close();
+  }
   if (!need_disconnect) {
     RC rc1 = write_debug(event, need_disconnect);
     if (OB_FAIL(rc1)) {
@@ -246,7 +259,10 @@ RC PlainCommunicator::write_result_internal(SessionEvent *event, bool &need_disc
   }
 
   if (OB_FAIL(rc)) {
+    if(rc==RC::SUBQUERY_INVALID_ROW_NUM || rc==RC::MULTI_COLUMN_SUBQUERY) {
+      need_disconnect=false;
     return rc;
+    }
   }
 
   if (cell_num == 0) {
@@ -275,7 +291,7 @@ RC PlainCommunicator::write_tuple_result(SqlResult *sql_result)
 {
   RC rc = RC::SUCCESS;
   Tuple *tuple = nullptr;
-  while (RC::SUCCESS == (rc = sql_result->next_tuple(tuple))) {
+    while (RC::SUCCESS == (rc = sql_result->next_tuple(tuple))) {
     assert(tuple != nullptr);
 
     int cell_num = tuple->cell_num();

@@ -219,9 +219,72 @@ RC PhysicalPlanGenerator::create_plan(PredicateLogicalOperator &pred_oper, uniqu
     return rc;
   }
 
+  auto build_subquery_physical_oper = [&](unique_ptr<Expression> &expr) {
+      ASSERT(expr->type() == ExprType::COMPARISON,"child expr of conjunction should be comparison");
+        // 处理子查询表达式
+      auto& lptr = static_cast<ComparisonExpr*>(expr.get())->left();
+      if(lptr->type()==ExprType::SUBQUERY)
+      {
+        if(static_cast<SubqueryExpr *>(lptr.get())->physical_operator().get()==nullptr)
+        {
+          unique_ptr<PhysicalOperator> sub_physical_operator;
+          rc = create(*(static_cast<SubqueryExpr *>(lptr.get())->logical_operator().get()), sub_physical_operator, session);
+          if (rc != RC::SUCCESS) {
+            LOG_WARN("failed to create subquery physical plan. rc=%s", strrc(rc));
+            return rc;
+          }
+          static_cast<SubqueryExpr *>(lptr.get())->set_physical_oper(sub_physical_operator.release());
+        }
+      }
+      auto& rptr = static_cast<ComparisonExpr*>(expr.get())->right();
+      if(rptr->type()==ExprType::SUBQUERY)
+      {
+        if(static_cast<SubqueryExpr *>(rptr.get())->physical_operator().get()==nullptr)
+        {
+          unique_ptr<PhysicalOperator> sub_physical_operator;
+          rc = create(*(static_cast<SubqueryExpr *>(rptr.get())->logical_operator().get()), sub_physical_operator, session);
+          if (rc != RC::SUCCESS) {
+            LOG_WARN("failed to create subquery physical plan. rc=%s", strrc(rc));
+            return rc;
+          }
+          static_cast<SubqueryExpr *>(rptr.get())->set_physical_oper(sub_physical_operator.release());
+        }
+      }
+      return RC::SUCCESS;
+  };
+
   vector<unique_ptr<Expression>> &expressions = pred_oper.expressions();
   ASSERT(expressions.size() == 1, "predicate logical operator's children should be 1");
-
+  // ASSERT(expressions.front()->type() == ExprType::CONJUNCTION,
+  //        "predicate logical operator's child expression should be conjunction expression");
+  if(expressions.front()->type() == ExprType::CONJUNCTION)
+  {
+    vector<unique_ptr<Expression>> &child_expressions = static_cast<ConjunctionExpr*>(expressions[0].get())->children();
+    for(auto& expr : child_expressions) 
+    {
+        rc = build_subquery_physical_oper(expr);
+        if(rc!=RC::SUCCESS)
+        {
+          LOG_WARN("failed to build subquery physical operator. rc=%s", strrc(rc));
+          return rc;
+        }
+    }
+  }
+  else if(expressions.front()->type() == ExprType::COMPARISON)
+  {
+    rc = build_subquery_physical_oper(expressions.front());
+    if(rc!=RC::SUCCESS)
+    {
+      LOG_WARN("failed to build subquery physical operator. rc=%s", strrc(rc));
+      return rc;
+    }
+  }
+  else
+  {
+    LOG_WARN("predicate logical operator's child expression should be conjunction or comparison");
+    return RC::INVALID_ARGUMENT;
+  }
+  
   unique_ptr<Expression> expression = std::move(expressions.front());
   oper = unique_ptr<PhysicalOperator>(new PredicatePhysicalOperator(std::move(expression)));
   oper->add_child(std::move(child_phy_oper));

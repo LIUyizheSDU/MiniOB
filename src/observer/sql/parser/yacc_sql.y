@@ -132,6 +132,10 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         HAVING
         ORDER_BY
         ASC
+        IN
+        NOT_IN
+        EXISTS
+        NOT_EXISTS
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -230,7 +234,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 // commands should be a list but I use a single command instead
 %type <sql_node>            commands
 
-%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK IS IS_NOT 
+%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK IS IS_NOT IN NOT_IN EXISTS NOT_EXISTS
 %left '+' '-'
 %left '*' '/'
 %right UMINUS
@@ -713,21 +717,51 @@ expression:
       $$ = new ValueExpr(*$1);
       $$->set_name(token_name(sql_string, &@$));
       delete $1;
-    }
+    } 
+    | LBRACE value value_list RBRACE {
+      ValueListExpr *tmp = new ValueListExpr();
+      if($3!=nullptr)
+      {
+        tmp->swap(*$3);
+        delete $3;
+      }
+      vector<Value>& vec = tmp->values();
+      vec.emplace_back(*$2);
+      reverse(vec.begin(),vec.end());
+      $$ = tmp;
+      delete $2;
+    } 
+   
     | rel_attr {
       RelAttrSqlNode *node = $1;
       $$ = new UnboundFieldExpr(node->relation_name, node->attribute_name);
       $$->set_name(token_name(sql_string, &@$));
       delete $1;
     }
+    | LBRACE select_stmt RBRACE
+    {
+      $$ = new SubqueryExpr($2);
+      $$->set_name(token_name(sql_string, &@$));
+    }
     | '*' {
       $$ = new StarExpr();
     }
+    | EXISTS expression {
+      $$ = new ComparisonExpr(EXISTS_OP,nullptr,std::unique_ptr<Expression>($2));
+      $$->set_name(token_name(sql_string, &@$));
+     }
+     | NOT_EXISTS expression {
+      $$ = new ComparisonExpr(NOT_EXISTS_OP,nullptr,std::unique_ptr<Expression>($2));
+      $$->set_name(token_name(sql_string, &@$));
+     }
     // your code here
      |expression comp_op expression {
       $$ = new ComparisonExpr($2,std::unique_ptr<Expression>($1),std::unique_ptr<Expression>($3));
       $$->set_name(token_name(sql_string, &@$));
     }
+    
+     
+     
     ;
 agg_name:
   COUNT {
@@ -873,6 +907,8 @@ comp_op:
     | NOT_LK {$$ = NOT_LIKE_OP;}
     | IS_NOT {$$ = IS_NOT_OP;}
     | IS {$$ = IS_OP;}
+    | IN {$$ = IN_OP;}
+    | NOT_IN {$$ = NOT_IN_OP;}
     ;
 
 // your code here

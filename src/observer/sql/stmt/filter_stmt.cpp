@@ -22,18 +22,20 @@ See the Mulan PSL v2 for more details. */
 //#include "sql/expr/expression.h"
 // FilterStmt::~FilterStmt()
 // {
-//   // for (FilterUnit *unit : filter_units_) {
-//   //   delete unit;
-//   // }
-//   // filter_units_.clear();
-// }
+  // for (FilterUnit *unit : filter_units_) {
+  //   delete unit;
+  // }
+  // filter_units_.clear();
+//}
 // TODO: add expr
 RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
-    const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt, ExpressionBinder *binder)
+    const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt, BinderContext binder_context)
 {
   RC rc = RC::SUCCESS;
   stmt  = nullptr;
 
+  ExpressionBinder bd(binder_context);
+  auto binder = &bd;
   FilterStmt *tmp_stmt = new FilterStmt();
   for (int i = 0; i < condition_num; i++) {
     //FilterUnit *filter_unit = nullptr;
@@ -49,10 +51,10 @@ RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table 
       delete tmp_stmt;
       return RC::INVALID_ARGUMENT;
     }
-    if(binder != nullptr) {
+    if(!binder_context.query_tables().empty()) {
       // 使用 ExpressionBinder 绑定表达式
       unique_ptr<Expression> expr(conditions[i].expr);
-      rc = binder->bind_expression(expr, tmp_stmt->filter_units_);
+      rc = binder->bind_expression(expr, tmp_stmt->filter_units_,db);
       if (rc != RC::SUCCESS) {
         LOG_WARN("failed to bind expression. condition index=%d", i);
         delete tmp_stmt;
@@ -65,7 +67,7 @@ RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table 
       context.add_table(default_table);
       ExpressionBinder expr_binder(context);
       unique_ptr<Expression> expr(conditions[i].expr);
-      rc = expr_binder.bind_expression(expr, tmp_stmt->filter_units_);
+      rc = expr_binder.bind_expression(expr, tmp_stmt->filter_units_,db);
       if (rc != RC::SUCCESS) {
         LOG_WARN("failed to bind expression. condition index=%d", i);
         delete tmp_stmt;
