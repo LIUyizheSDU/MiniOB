@@ -369,7 +369,21 @@ RC PhysicalPlanGenerator::create_plan(UpdateLogicalOperator &update_oper, unique
     }
   }
 
-  oper = unique_ptr<PhysicalOperator>(new UpdatePhysicalOperator(update_oper.table(), update_oper.values(), update_oper.attrs()));
+  for(auto expr : update_oper.expressions()) {
+    if(expr->type() == ExprType::SUBQUERY) {
+      if(static_cast<SubqueryExpr *>(expr)->physical_operator().get() == nullptr) {
+        unique_ptr<PhysicalOperator> sub_physical_operator;
+        rc = create(*(static_cast<SubqueryExpr *>(expr)->logical_operator().get()), sub_physical_operator, session);
+        if (rc != RC::SUCCESS) {
+          LOG_WARN("failed to create subquery physical plan. rc=%s", strrc(rc));
+          return rc;
+        }
+        static_cast<SubqueryExpr *>(expr)->set_physical_oper(sub_physical_operator.release());
+      }
+    }
+  }
+
+  oper = unique_ptr<PhysicalOperator>(new UpdatePhysicalOperator(update_oper.table(), update_oper.expressions(), update_oper.attrs()));
   if (child_physical_oper) {
     oper->add_child(std::move(child_physical_oper));
   }

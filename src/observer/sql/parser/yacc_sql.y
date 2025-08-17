@@ -554,23 +554,22 @@ delete_stmt:    /*  delete 语句的语法解析树*/
     }
     ;
 update_stmt:      /*  update 语句的语法解析树*/
-    UPDATE ID SET ID EQ value set_list where 
+    UPDATE ID SET ID EQ expression set_list where 
     {
       $$ = new ParsedSqlNode(SCF_UPDATE);
       if($7!=nullptr)
       {
         $$->update.attribute_names.swap($7->attribute_names);
-        $$->update.values.swap($7->values);
+        $$->update.expressions.swap($7->expressions);
         delete $7;
       }
       $$->update.relation_name = $2;
       $$->update.attribute_names.emplace_back($4);
-      $$->update.values.emplace_back(*$6);
+      $$->update.expressions.emplace_back($6);
       if ($8 != nullptr) {
         $$->update.conditions.swap(*$8);
         delete $8;
       }
-      delete $6;
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
@@ -852,15 +851,14 @@ set_list:
     {
       $$ = nullptr;
     }
-    | COMMA ID EQ value set_list{
+    | COMMA ID EQ expression set_list{
       if ($5 != nullptr) {
         $$ = $5;
       } else {
         $$ = new SetValueSqlNode;
       }
       $$->attribute_names.push_back($2);
-      $$->values.push_back(*$4);
-      delete $4;
+      $$->expressions.push_back($4);
     }
 where:
     /* empty */

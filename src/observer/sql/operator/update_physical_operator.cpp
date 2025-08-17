@@ -48,7 +48,45 @@ RC UpdatePhysicalOperator::open(Trx *trx)
   child->close();
 
   // return RC::UNIMPLEMENTED;
-  
+  if(records_.empty()) {
+    LOG_WARN("no records to update");
+    return RC::SUCCESS; // 没有记录需要更新
+  }
+  vector<Value> values_;
+  for (const auto &expr : expressions_) {
+    Value value;
+    rc = expr->try_get_value(value);
+    if (rc != RC::SUCCESS) {
+      if(rc== RC::RECORD_EOF) {
+        value.set_null();
+      }
+      else
+      {
+        LOG_WARN("failed to evaluate expression: %s", strrc(rc));
+        return rc;
+      }
+    
+    }
+    values_.emplace_back(std::move(value));
+    if(expr->type()==ExprType::SUBQUERY) {
+      rc = expr->try_get_value(value);
+      if(rc!=RC::RECORD_EOF)
+      {
+        LOG_WARN("subquery in update must return only one row");
+        return RC::SUBQUERY_INVALID_ROW_NUM;
+      }
+    }
+  }
+
+  for(int i=0;i<attrs_.size();i++) {
+    const FieldMeta *field = table_->table_meta().field(attrs_[i].c_str());
+    if(!field->nullable()) {
+      if(values_[i].attr_type()==AttrType::NULLS) {
+        LOG_WARN("not nullable field %s cannot be null", field->name());
+        return RC::SUBQUERY_INVALID_ROW_NUM; //这里为了方便报错，返回这个return code
+      }
+    }
+  }
 
  for (Record &record : records_) {
     Record new_record;

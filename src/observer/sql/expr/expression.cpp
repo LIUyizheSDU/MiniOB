@@ -933,7 +933,15 @@ SubqueryExpr:: ~SubqueryExpr() {
   }
 }
 
+AttrType SubqueryExpr::value_type() const
+{
+  if(select_stmt_) {
+    ASSERT(select_stmt_->query_expressions().size()==1,"subquery must return exactly one column when value_type()");
+    return select_stmt_->query_expressions()[0]->value_type();
+  }
 
+  return AttrType::UNDEFINED;
+}
 
 unique_ptr<Expression> SubqueryExpr::copy() const
   {

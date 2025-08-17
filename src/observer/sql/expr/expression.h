@@ -555,7 +555,7 @@ class SubqueryExpr : public Expression
   void close();
   void set_trx(Trx* trx) { this->trx_ = trx; }
 
-  AttrType value_type() const override { return AttrType::UNDEFINED; }
+  AttrType value_type() const override; 
 
   unique_ptr<Expression> copy() const override;
 

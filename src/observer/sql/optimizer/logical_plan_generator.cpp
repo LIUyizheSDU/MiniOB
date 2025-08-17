@@ -262,7 +262,7 @@ RC LogicalPlanGenerator::create_plan(UpdateStmt *update_stmt, unique_ptr<Logical
 {
   RC rc = RC::SUCCESS;
   Table *table = update_stmt->table();
-  vector<Value> values(update_stmt->values(), update_stmt->values() + update_stmt->value_amount());
+  //vector<Value> values(update_stmt->values(), update_stmt->values() + update_stmt->value_amount());
   vector<string> attrs = update_stmt->attrs();
   FilterStmt *filter_stmt = update_stmt->filter_stmt();
   
@@ -273,7 +273,22 @@ RC LogicalPlanGenerator::create_plan(UpdateStmt *update_stmt, unique_ptr<Logical
     LOG_WARN("failed to create predicate logical plan. rc=%s", strrc(rc));
     return rc;
   }
-  unique_ptr<UpdateLogicalOperator> update_oper(new UpdateLogicalOperator(table, values, attrs));
+
+  for(auto expr : update_stmt->expressions())
+  {
+    if(expr->type()!=ExprType::SUBQUERY)
+      continue;
+    auto ptr = static_cast<SubqueryExpr *>(expr);
+    unique_ptr<LogicalOperator> expr_oper;
+    rc = create_plan(ptr->select_stmt().get(), expr_oper);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to create logical plan for expression. rc=%s", strrc(rc));
+      return rc;
+    }
+    ptr->set_logical_oper(expr_oper.release());
+  }
+
+  unique_ptr<UpdateLogicalOperator> update_oper(new UpdateLogicalOperator(table, update_stmt->expressions(), attrs));
 
   if (predicate_oper) {
     predicate_oper->add_child(std::move(table_get_oper));

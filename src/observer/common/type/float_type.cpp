@@ -127,3 +127,23 @@ RC FloatType::MinValue(Value &result) const
   result.set_type(AttrType::FLOATS);
   return RC::SUCCESS;
 }
+
+RC FloatType::cast_to(const Value &value, AttrType to_type, Value &result) const
+{
+  if (to_type == AttrType::FLOATS) {
+    result.set_float(value.get_float());
+    return RC::SUCCESS;
+  } else if (to_type == AttrType::INTS) {
+    result.set_int(static_cast<int>(value.get_float()));
+    return RC::SUCCESS;
+  } else if (to_type == AttrType::CHARS) {
+    string str_value;
+    RC rc = to_string(value, str_value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    result.set_string(str_value.c_str(), static_cast<int>(str_value.length()));
+    return RC::SUCCESS;
+  }
+  return RC::UNSUPPORTED;
+}

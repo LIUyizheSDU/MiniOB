@@ -39,6 +39,19 @@ RC IntegerType::cast_to(const Value &val, AttrType type, Value &result) const
     result.set_float(float_value);
     return RC::SUCCESS;
   }
+  case AttrType::INTS: {
+    result.set_int(val.get_int());
+    return RC::SUCCESS;
+  }
+  case AttrType::CHARS: {
+    string str_value;
+    RC rc = to_string(val, str_value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    result.set_string(str_value.c_str(), static_cast<int>(str_value.length()));
+    return RC::SUCCESS;
+  }
   default:
     LOG_WARN("unsupported type %d", type);
     return RC::SCHEMA_FIELD_TYPE_MISMATCH;

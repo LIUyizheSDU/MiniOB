@@ -26,9 +26,15 @@ class DeleteStmt;
 class UpdatePhysicalOperator : public PhysicalOperator
 {
 public:
-  UpdatePhysicalOperator(Table *table, const vector<Value> &values, const vector<string> &attrs)
-      : table_(table), values_(values), attrs_(attrs)
-  {}
+  UpdatePhysicalOperator(Table *table, const vector<Expression*> &expressions, const vector<string> &attrs)
+      : table_(table), attrs_(attrs)
+  {
+    expressions_.clear();
+    expressions_.resize(expressions.size());
+    for (size_t i = 0; i < expressions.size(); ++i) {
+      expressions_[i] = std::move(unique_ptr<Expression>(expressions[i]));
+    }
+  }
 
   virtual ~UpdatePhysicalOperator() = default;
 
@@ -46,6 +52,6 @@ private:
   Table         *table_ = nullptr;
   Trx           *trx_   = nullptr;
   vector<Record> records_;
-  vector<Value>  values_;
+  vector<unique_ptr<Expression>>  expressions_;
   vector<string> attrs_;
 };

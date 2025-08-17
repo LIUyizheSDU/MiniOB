@@ -23,17 +23,16 @@ See the Mulan PSL v2 for more details. */
 class UpdateLogicalOperator : public LogicalOperator
 {
 public:
-  UpdateLogicalOperator(Table *table, const vector<Value> &values, const vector<string> &attrs);
+  UpdateLogicalOperator(Table *table, const vector<Expression*> &expressions, const vector<string> &attrs);
   virtual ~UpdateLogicalOperator() = default;
 
   LogicalOperatorType type() const override { return LogicalOperatorType::UPDATE; }
   OpType              get_op_type() const override { return OpType::LOGICALUPDATE; }
   Table              *table() const { return table_; }
-  const vector<Value> &values() const { return values_; }
   const vector<string> &attrs() const { return attrs_; }
-
+  const vector<Expression*> &expressions() const { return expressions_; }
 private:
   Table *table_ = nullptr;
-  const vector<Value> values_;  ///< 更新的值
+  vector<Expression*> expressions_;  ///< 更新的值
   const vector<string> attrs_;   ///< 更新的字段名
 };

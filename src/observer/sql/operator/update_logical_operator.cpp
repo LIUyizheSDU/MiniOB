@@ -14,5 +14,5 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/operator/update_logical_operator.h"
 
-UpdateLogicalOperator::UpdateLogicalOperator(Table *table, const vector<Value> &values, const vector<string> &attrs)
-    : table_(table), values_(values), attrs_(attrs) {}
+UpdateLogicalOperator::UpdateLogicalOperator(Table *table, const vector<Expression*> &expressions, const vector<string> &attrs)
+    : table_(table), expressions_(expressions), attrs_(attrs) {}

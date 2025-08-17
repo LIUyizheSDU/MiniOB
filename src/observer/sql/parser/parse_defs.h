@@ -140,7 +140,7 @@ struct UpdateSqlNode
 {
   string                   relation_name;   ///< Relation to update
   vector<string>           attribute_names;  ///< 更新的字段，仅支持一个字段
-  vector<Value>            values;           
+  vector<Expression*>      expressions;      ///< 更新的值
   vector<ConditionSqlNode> conditions;
 };
 
@@ -275,7 +275,7 @@ struct ErrorSqlNode
 struct SetValueSqlNode
 {
   std::vector<std::string>      attribute_names;        
-  std::vector<Value>            values;      
+  std::vector<Expression*>      expressions;      
 };
 
 /**
