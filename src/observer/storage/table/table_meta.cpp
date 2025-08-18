@@ -67,8 +67,8 @@ RC TableMeta::init(int32_t table_id, const char *name, const vector<FieldMeta> *
 
   if (trx_fields != nullptr) {
     trx_fields_ = *trx_fields;
-
-    fields_.resize(attributes.size() + trx_fields->size());
+    // +1 for nullmap 
+    fields_.resize(attributes.size() + trx_fields->size()+1);
     for (size_t i = 0; i < trx_fields->size(); i++) {
       const FieldMeta &field_meta = (*trx_fields)[i];
       fields_[i] = FieldMeta(field_meta.name(), field_meta.type(), field_offset, field_meta.len(), false /*visible*/, field_meta.field_id(),
