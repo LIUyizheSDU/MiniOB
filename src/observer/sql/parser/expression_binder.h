@@ -15,6 +15,7 @@ See the Mulan PSL v2 for more details. */
 #pragma once
 
 #include "sql/expr/expression.h"
+#include <unordered_map>
 
 class BinderContext
 {
@@ -24,12 +25,26 @@ public:
 
   void add_table(Table *table) { query_tables_.push_back(table); }
 
+  void add_alias(const string &alias_name, const string &table_name) { alias2table_[alias_name] = table_name; }
+
+  void alias2table(const char *& alias_name) {
+    auto it = alias2table_.find(alias_name);
+    if (it != alias2table_.end()) {
+      alias_name = it->second.c_str();
+    }
+  }
+
+  bool count_alias(const char* alias_name) {
+    return alias2table_.count(alias_name) > 0;
+  }
+
   Table *find_table(const char *table_name) const;
 
   const vector<Table *> &query_tables() const { return query_tables_; }
 
 private:
   vector<Table *> query_tables_;
+  std::unordered_map<string,string> alias2table_;
 };
 
 /**
@@ -62,7 +77,7 @@ private:
   RC bind_subquery_expression(
       unique_ptr<Expression> &subquery_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_value_list_expression(unique_ptr<Expression> &value_list_expr, vector<unique_ptr<Expression>> &bound_expressions);
-
+  RC bind_alias_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions);
 private:
   BinderContext &context_;
 };

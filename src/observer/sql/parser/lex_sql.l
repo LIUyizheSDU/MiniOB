@@ -93,6 +93,7 @@ TABLES                                  RETURN_TOKEN(TABLES);
 INDEX                                   RETURN_TOKEN(INDEX);
 UNIQUE                                  RETURN_TOKEN(UNIQUE);
 NULL                                    RETURN_TOKEN(NULL_T);
+AS                                      RETURN_TOKEN(AS);
 ON                                      RETURN_TOKEN(ON);
 SHOW                                    RETURN_TOKEN(SHOW);
 SYNC                                    RETURN_TOKEN(SYNC);

@@ -136,6 +136,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         NOT_IN
         EXISTS
         NOT_EXISTS
+        AS
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -152,10 +153,12 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   vector<Value> *                            value_list;
   vector<ConditionSqlNode> *                 condition_list;
   vector<RelAttrSqlNode> *                   rel_attr_list;
-  vector<string> *                           relation_list;
+  //vector<string> *                           relation_list;
   JoinNodeList *                             join_table_list;
   SetValueSqlNode*                           set_value_list;
   vector<string> *                           key_list;
+  AliasNode *                                alias_node;
+  vector<AliasNode> *                        alias_node_list;
   char *                                     cstring;                             
   int                                        number;
   float                                      floats;
@@ -195,6 +198,8 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <condition_list>      where
 %type <order_by>            odlist
 %type <order_by>            order_by_list
+%type <alias_node>          alias_rel
+%type <alias_node_list>     alias_rel_list
 
 %type <condition_list>      condition_list
 %type <condition_list>      on_list
@@ -202,7 +207,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <cstring>             storage_format
 %type <key_list>            primary_key
 %type <key_list>            attr_list
-%type <relation_list>       rel_list
+//%type <relation_list>       rel_list
 %type <join_table_list>     join_list  
 %type <set_value_list>      set_list
 %type <expression>          expression
@@ -234,7 +239,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 // commands should be a list but I use a single command instead
 %type <sql_node>            commands
 
-%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK IS IS_NOT IN NOT_IN EXISTS NOT_EXISTS
+%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK IS IS_NOT IN NOT_IN EXISTS NOT_EXISTS AS
 %left '+' '-'
 %left '*' '/'
 %right UMINUS
@@ -573,7 +578,7 @@ update_stmt:      /*  update 语句的语法解析树*/
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
-    SELECT expression_list FROM rel_list join_list where group_by having_list order_by_list
+    SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -742,6 +747,9 @@ expression:
       $$ = new SubqueryExpr($2);
       $$->set_name(token_name(sql_string, &@$));
     }
+    | ID DOT '*' {
+      $$ = new StarExpr($1);
+    }
     | '*' {
       $$ = new StarExpr();
     }
@@ -758,6 +766,14 @@ expression:
       $$ = new ComparisonExpr($2,std::unique_ptr<Expression>($1),std::unique_ptr<Expression>($3));
       $$->set_name(token_name(sql_string, &@$));
     }
+     | expression AS ID {
+      auto ptr = unique_ptr<Expression>($1);
+      $$ = new AliasExpr($3,std::move(ptr));
+     }
+     | expression ID {
+      auto ptr = unique_ptr<Expression>($1);
+      $$ = new AliasExpr($2,std::move(ptr));
+     }
     
      
      
@@ -800,6 +816,7 @@ relation:
       $$ = $1;
     }
     ;
+/*
 rel_list:
     relation {
       $$ = new vector<string>();
@@ -814,20 +831,52 @@ rel_list:
 
       $$->insert($$->begin(), $1);
     }
-    ;
+    ;*/
+
+alias_rel_list:
+    alias_rel{
+      $$ = new vector<AliasNode>();
+      $$->push_back(*$1);
+      delete $1;
+    }
+    | alias_rel_list COMMA alias_rel {
+      $$ = $1;
+      $$->push_back(*$3);
+      delete $3;
+    }
+
+alias_rel:
+    relation{
+      $$ = new AliasNode;
+      $$ -> table_name_ = $1;
+    }
+    | relation AS ID
+    {
+      $$ = new AliasNode;
+      $$ -> table_name_ = $1;
+      $$ -> alias_name_ = $3;
+    }
+    | relation ID
+    {
+      $$ = new AliasNode;
+      $$ -> table_name_ = $1;
+      $$ -> alias_name_ = $2;
+    }
+
 join_list:
     /* empty */
     {
       $$ = nullptr;
     }
-    | INNER JOIN relation on_list join_list
+    | INNER JOIN alias_rel on_list join_list
     {
       if ($5 != nullptr) {
         $$ = $5;
       } else {
         $$ = new JoinNodeList;
       }
-      $$->relations.emplace_back($3);
+      $$->relations.emplace_back(*$3);
+      delete $3;
       if($4 != nullptr)
       {
         $$->conditions.insert($$->conditions.end(),$4->begin(),$4->end());

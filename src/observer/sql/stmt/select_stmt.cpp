@@ -48,7 +48,8 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
   vector<Table *>                tables;
   unordered_map<string, Table *> table_map;
   for (size_t i = 0; i < select_sql.relations.size(); i++) {
-    const char *table_name = select_sql.relations[i].c_str();
+    const char *table_name = select_sql.relations[i].table_name_.c_str();
+    const char *alias_name = select_sql.relations[i].alias_name_.c_str();
     if (nullptr == table_name) {
       LOG_WARN("invalid argument. relation name is null. index=%d", i);
       return RC::INVALID_ARGUMENT;
@@ -62,6 +63,14 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
 
     tmp_binder_context.add_table(table);
     binder_context.add_table(table);
+    if(*alias_name) {
+      if(tmp_binder_context.count_alias(alias_name)) {
+        LOG_WARN("alias name already exists: %s", alias_name);
+        return RC::SCHEMA_TABLE_NOT_EXIST;
+      }
+      tmp_binder_context.add_alias(alias_name, table_name);
+      binder_context.add_alias(alias_name, table_name);
+    }
     tables.push_back(table);
     table_map.insert({table_name, table});
   }

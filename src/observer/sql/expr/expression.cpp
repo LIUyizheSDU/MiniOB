@@ -826,7 +826,12 @@ RC SubqueryExpr::get_value(const Tuple &tuple, Value &value) const
 
   physical_operator_->set_outer_tuple(&tuple);
   if(!is_open){
-    physical_operator_->open(trx_);
+    rc = physical_operator_->open(trx_);
+    if(rc!=RC::SUCCESS)
+    {
+      LOG_WARN("failed to open physical operator of subquery. rc=%s",strrc(rc));
+      return rc;
+    }
     is_open = true;
   }
   rc = physical_operator_->next();

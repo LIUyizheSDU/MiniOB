@@ -99,7 +99,9 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
     case ExprType::SUBQUERY: {
       return bind_subquery_expression(expr, bound_expressions,db);
     } break;
-
+    case ExprType::ALIAS: {
+      return bind_alias_expression(expr, bound_expressions);
+    }
     default: {
       LOG_WARN("unknown expression type: %d", static_cast<int>(expr->type()));
       return RC::INTERNAL;
@@ -121,6 +123,7 @@ RC ExpressionBinder::bind_star_expression(
 
   const char *table_name = star_expr->table_name();
   if (!is_blank(table_name) && 0 != strcmp(table_name, "*")) {
+    context_.alias2table(table_name);
     Table *table = context_.find_table(table_name);
     if (nullptr == table) {
       LOG_INFO("no such table in from list: %s", table_name);
@@ -178,6 +181,7 @@ RC ExpressionBinder::bind_unbound_field_expression(
     
     
   } else {
+    context_.alias2table(table_name);
     table = context_.find_table(table_name);
     if (nullptr == table) {
       LOG_INFO("no such table in from list: %s", table_name);
@@ -518,5 +522,29 @@ RC ExpressionBinder::bind_value_list_expression(
     return RC::SUCCESS;
   }
   bound_expressions.emplace_back(std::move(value_list_expr));
+  return RC::SUCCESS;
+}
+
+RC ExpressionBinder::bind_alias_expression(
+    unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions)
+{
+  auto ptr = static_cast<AliasExpr *>(alias_expr.get());
+  unique_ptr<Expression> &child_expr = ptr->child();
+  vector<unique_ptr<Expression>> child_bound_expressions;
+  RC rc = bind_expression(child_expr, child_bound_expressions);
+  if (rc != RC::SUCCESS) {
+    return rc;
+  }
+
+  if (child_bound_expressions.size() != 1) {
+    LOG_WARN("invalid children number of alias expression: %d", child_bound_expressions.size());
+    return RC::INVALID_ARGUMENT;
+  }
+
+  if (child_bound_expressions[0].get() != child_expr.get()) {
+    child_expr.reset(child_bound_expressions[0].release());
+  }
+
+  bound_expressions.emplace_back(std::move(alias_expr));
   return RC::SUCCESS;
 }

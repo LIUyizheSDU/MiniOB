@@ -71,6 +71,11 @@ RC ExpressionIterator::iterate_child_expr(Expression &expr, function<RC(unique_p
       // Do nothing
     } break;
 
+    case ExprType::ALIAS: {
+      auto &alias_expr = static_cast<AliasExpr &>(expr);
+      rc = callback(alias_expr.child());
+    } break;
+
     default: {
       ASSERT(false, "Unknown expression type");
     }

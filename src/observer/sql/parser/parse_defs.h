@@ -21,6 +21,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/utility.h"
 //#include "sql/expr/expression.h"
 class Expression;
+class AliasNode;
 
 /**
  * @defgroup SQLParser SQL Parser
@@ -77,7 +78,7 @@ struct ConditionSqlNode
 
 struct JoinNodeList
 {
-  vector<string> relations;  ///< 表名列表
+  vector<AliasNode> relations;  ///< 表名列表
   vector<ConditionSqlNode> conditions;
 };
 
@@ -95,7 +96,7 @@ struct JoinNodeList
 struct SelectSqlNode
 {
   vector<unique_ptr<Expression>> expressions;  ///< 查询的表达式
-  vector<string>                 relations;    ///< 查询的表
+  vector<AliasNode>               relations;    ///< 查询的表
   vector<ConditionSqlNode>       conditions;   ///< 查询条件，使用AND串联起来多个条件
   vector<unique_ptr<Expression>> group_by;     ///< group by clause
   vector<ConditionSqlNode>       having;       ///< having clause
@@ -276,6 +277,12 @@ struct SetValueSqlNode
 {
   std::vector<std::string>      attribute_names;        
   std::vector<Expression*>      expressions;      
+};
+
+struct AliasNode
+{
+  string table_name_;
+  string alias_name_;
 };
 
 /**

@@ -15,7 +15,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/value.h"
 #include "common/lang/limits.h"
 #include "common/value.h"
-
+#include <cmath>
 int FloatType::compare(const Value &left, const Value &right) const
 {
   ASSERT(left.attr_type() == AttrType::FLOATS, "left type is not float");
@@ -134,7 +134,7 @@ RC FloatType::cast_to(const Value &value, AttrType to_type, Value &result) const
     result.set_float(value.get_float());
     return RC::SUCCESS;
   } else if (to_type == AttrType::INTS) {
-    result.set_int(static_cast<int>(value.get_float()));
+    result.set_int((int)round(value.get_float()));
     return RC::SUCCESS;
   } else if (to_type == AttrType::CHARS) {
     string str_value;

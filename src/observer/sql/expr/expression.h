@@ -48,7 +48,8 @@ enum class ExprType
   ARITHMETIC,   ///< 算术运算
   AGGREGATION,  ///< 聚合运算
   SUBQUERY,
-  VALUE_LIST
+  VALUE_LIST,
+  ALIAS,
 
 };
 
@@ -596,4 +597,33 @@ class ValueListExpr:public Expression
   private:
   vector<Value> values_;
   mutable int current_get_idx_ = 0;
+};
+
+class AliasExpr: public Expression
+{
+  public:
+    AliasExpr(const string &alias_name, unique_ptr<Expression> child)
+        : alias_name_(alias_name), child_(std::move(child)) {}
+
+    ExprType type() const override { return ExprType::ALIAS; }
+
+    const char *name() const override { return alias_name_.c_str(); }
+
+    AttrType value_type() const override { return child_->value_type(); }
+
+    RC get_value(const Tuple &tuple, Value &value) const override { return child_->get_value(tuple, value); }
+
+    RC try_get_value(Value &value) const override { return child_->try_get_value(value); }
+
+    unique_ptr<Expression> &child()  { return child_; }
+
+    unique_ptr<Expression> copy() const override {
+        auto ptr = make_unique<AliasExpr>(alias_name_, child_->copy());
+        ptr->set_name(name());
+        return ptr;
+    }
+
+  private:
+    string alias_name_;
+    unique_ptr<Expression> child_;
 };
