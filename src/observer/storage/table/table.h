@@ -111,6 +111,8 @@ public:
 
   RC get_chunk_scanner(ChunkFileScanner &scanner, Trx *trx, ReadWriteMode mode);
 
+  RC record2values(const Record &record, vector<Value> &values) ;
+
   /**
    * @brief 可以在页面锁保护的情况下访问记录
    * @details 当前是在事务中访问记录，为了提供一个“原子性”的访问模式
@@ -122,6 +124,7 @@ public:
 
 public:
   int32_t     table_id() const { return table_meta_.table_id(); }
+  TableEngine* engine()  { return engine_.get(); }
   const char *name() const;
 
   Db *db() const { return db_; }

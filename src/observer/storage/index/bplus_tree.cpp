@@ -1643,6 +1643,12 @@ RC BplusTreeHandler::insert_entry(const char *record_data, vector<const FieldMet
       }
       if(!rids.empty())
       {
+        
+        // for(RID & rid:rids) {
+         
+
+        // }
+
         LOG_TRACE("entry exists in unique index");
         return RC::UNIQUE_KEY_VIOLATION;
       }

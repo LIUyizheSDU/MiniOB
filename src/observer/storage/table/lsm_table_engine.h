@@ -50,6 +50,7 @@ public:
   RC     open() override;
   RC     init() override { return RC::UNIMPLEMENTED; }
   RC record_to_values(const Record &record, vector<Value> &values) {return RC::UNIMPLEMENTED; };
+  vector<Index *> get_indexes() const override { return {}; }
 private:
   Db              *db_;
   Table           *table_;

@@ -137,7 +137,7 @@ RC HeapTableEngine::record_to_values(const Record &record, vector<Value> &values
   values.clear();
   const vector<FieldMeta> *all_fields = table_meta_->field_metas();
   
-  for (int i = 0; i < all_fields->size(); ++i) {
+  for (int i = table_meta_->sys_field_num(); i < all_fields->size(); ++i) {
     const FieldMeta &field_meta = all_fields->at(i);
     Value value;
     value.set_type(field_meta.type());

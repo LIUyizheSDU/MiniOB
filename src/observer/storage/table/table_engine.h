@@ -27,7 +27,6 @@ class IndexScanner;
 class RecordDeleter;
 class Trx;
 class Db;
-
 /**
  * @brief table engine
  */
@@ -54,6 +53,7 @@ public:
   virtual Index *find_index_by_field(const char *field_name) const                           = 0;
   virtual RC     open()                                                                      = 0;
   virtual RC record_to_values(const Record &record, vector<Value> &values)            = 0;    
+  virtual vector<Index *> get_indexes() const = 0;
   // TODO: remove this function
   virtual RC init() = 0;
 

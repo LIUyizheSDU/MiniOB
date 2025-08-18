@@ -601,6 +601,7 @@ select_stmt:        /*  select 语句的语法解析树*/
         delete $7;
       } 
       if($5!=nullptr) {
+        std::reverse($5->relations.begin(),$5->relations.end());
         $$->selection.relations.insert($$->selection.relations.end(),$5->relations.begin(),$5->relations.end());
         $$->selection.conditions.insert($$->selection.conditions.end(),$5->conditions.begin(),$5->conditions.end());
         delete $5;

@@ -374,3 +374,8 @@ RC Table::sync()
 {
   return engine_->sync();
 }
+
+RC Table::record2values(const Record &record, vector<Value> &values)
+{
+  return engine_->record_to_values(record, values);
+}

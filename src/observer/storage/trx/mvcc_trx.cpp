@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/field/field.h"
 #include "storage/trx/mvcc_trx_log.h"
 #include "common/lang/algorithm.h"
-
+#include "storage/index/index.h"
 MvccTrxKit::~MvccTrxKit()
 {
   vector<Trx *> tmp_trxes;
@@ -168,6 +168,13 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
       trx_id_, table->table_id(), record.rid().to_string().c_str(), record.len(), strrc(rc));
 
   operations_.push_back(Operation(Operation::Type::DELETE, table, record.rid()));
+  for(Index* idx: table->engine()->get_indexes())
+  {
+    rc = idx->delete_entry(record.data(),&record.rid(), values);
+    if(OB_FAIL(rc)) {
+      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+    }
+  }
 
   return RC::SUCCESS;
 }
@@ -176,6 +183,17 @@ RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
                                       vector<Value> &left_values, vector<Value> &right_values)
 {
   RC rc=RC::SUCCESS;
+  rc = table->record2values(new_record, right_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+    return rc;
+  }
+  rc = table->record2values(old_record, left_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+    return rc;
+  }
+
   rc = delete_record(table, old_record, left_values);
   if(rc != RC::SUCCESS) {
     LOG_WARN("failed to delete record. rc=%s", strrc(rc));
@@ -184,7 +202,7 @@ RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
   rc = insert_record(table, new_record, right_values);
   if(rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record. rc=%s", strrc(rc));
-    ASSERT(RC::SUCCESS== insert_record(table,old_record, left_values),"fail here");
+   // ASSERT(RC::SUCCESS== insert_record(table,old_record, left_values),"fail here");
     return rc;
   }
   return rc;
