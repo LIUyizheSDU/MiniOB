@@ -172,6 +172,24 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
   return RC::SUCCESS;
 }
 
+RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
+                                      vector<Value> &left_values, vector<Value> &right_values)
+{
+  RC rc=RC::SUCCESS;
+  rc = delete_record(table, old_record, left_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to delete record. rc=%s", strrc(rc));
+    return rc;
+  }
+  rc = insert_record(table, new_record, right_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to insert record. rc=%s", strrc(rc));
+    ASSERT(RC::SUCCESS== insert_record(table,old_record, left_values),"fail here");
+    return rc;
+  }
+  return rc;
+}
+
 RC MvccTrx::visit_record(Table *table, Record &record, ReadWriteMode mode)
 {
   Field begin_field;
