@@ -179,6 +179,11 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
 RC Table::
 insert_record(Record &record, vector<Value> &values)
 {
+  for(const Value& value:values) {
+    if(value.length()>65535) {
+      return RC::INVALID_ARGUMENT;
+    }
+  }
   return engine_->insert_record(record,values);
 }
 

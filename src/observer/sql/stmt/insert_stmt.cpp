@@ -37,6 +37,12 @@ RC InsertStmt::create(Db *db, const InsertSqlNode &inserts, Stmt *&stmt)
     return RC::SCHEMA_TABLE_NOT_EXIST;
   }
 
+  for(const Value& value:inserts.values) {
+    if(value.length()>65535) {
+      return RC::INVALID_ARGUMENT;
+    }
+  }
+
   // check the fields number
   const Value     *values     = inserts.values.data();
   const int        value_num  = static_cast<int>(inserts.values.size());

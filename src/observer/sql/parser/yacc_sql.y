@@ -137,6 +137,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         EXISTS
         NOT_EXISTS
         AS
+        TEXT_T
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -180,6 +181,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 */
 %token <cstring> DATE_STR
 %token <cstring> SSS
+
 //非终结符
 
 /** type 定义了各种解析后的结果输出的是什么类型。类型对应了 union 中的定义的成员变量名称 **/
@@ -454,6 +456,7 @@ type:
     | FLOAT_T  { $$ = static_cast<int>(AttrType::FLOATS); }
     | VECTOR_T { $$ = static_cast<int>(AttrType::VECTORS); }
     | DATE_T   { $$ = static_cast<int>(AttrType::DATES); }
+    | TEXT_T   { $$ = static_cast<int>(AttrType::CHARS); }
     ;
 primary_key:
     /* empty */
