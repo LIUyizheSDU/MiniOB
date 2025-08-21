@@ -422,6 +422,10 @@ attr_def:
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = $4;
+      if($$->type==AttrType::TEXT) {
+        $$->type = AttrType::CHARS;
+        $$->length = 65535;
+      }
       $$->is_nullable = $6;
     }
     | ID type nullable
@@ -430,6 +434,10 @@ attr_def:
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = 4;
+      if($$->type==AttrType::TEXT) {
+        $$->type = AttrType::CHARS;
+        $$->length = 65535;
+      }
       $$ -> is_nullable = $3;
     }
     ;
@@ -456,7 +464,7 @@ type:
     | FLOAT_T  { $$ = static_cast<int>(AttrType::FLOATS); }
     | VECTOR_T { $$ = static_cast<int>(AttrType::VECTORS); }
     | DATE_T   { $$ = static_cast<int>(AttrType::DATES); }
-    | TEXT_T   { $$ = static_cast<int>(AttrType::CHARS); }
+    | TEXT_T   { $$ = static_cast<int>(AttrType::TEXT); }
     ;
 primary_key:
     /* empty */
