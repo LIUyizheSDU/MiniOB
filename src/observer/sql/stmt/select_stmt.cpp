@@ -118,10 +118,11 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
   RC          rc          = FilterStmt::create(db,
       default_table,
       &table_map,
-      select_sql.conditions.data(),
-      static_cast<int>(select_sql.conditions.size()),
-      filter_stmt, 
-      binder_context
+      select_sql.conditions.conditions.data(),
+      static_cast<int>(select_sql.conditions.conditions.size()),
+      filter_stmt,
+      binder_context,
+      select_sql.conditions.logic_op
     );
   if (rc != RC::SUCCESS) {
     LOG_WARN("cannot construct filter stmt");
@@ -136,7 +137,8 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
       select_sql.having.data(),
       static_cast<int>(select_sql.having.size()),
       having_stmt,
-      tmp_binder_context
+      tmp_binder_context,
+      LogicOp::AND_  // having clause is always AND
     );
     if (rc != RC::SUCCESS) {
       LOG_WARN("cannot construct having stmt");

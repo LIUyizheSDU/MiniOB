@@ -67,7 +67,6 @@ RC UpdatePhysicalOperator::open(Trx *trx)
       }
     
     }
-    values_.emplace_back(std::move(value));
     if(expr->type()==ExprType::SUBQUERY) {
       rc = expr->try_get_value(value);
       if(rc!=RC::RECORD_EOF)
@@ -76,6 +75,11 @@ RC UpdatePhysicalOperator::open(Trx *trx)
         return RC::SUBQUERY_INVALID_ROW_NUM;
       }
     }
+    if(value.length()>65535){
+      LOG_WARN("value length exceeds limit: %d", value.length());
+      return RC::INVALID_ARGUMENT;
+    }
+    values_.emplace_back(std::move(value));
   }
 
   for(int i=0;i<attrs_.size();i++) {

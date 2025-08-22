@@ -138,6 +138,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         NOT_EXISTS
         AS
         TEXT_T
+        OR
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -152,7 +153,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   Expression *                               expression;
   vector<unique_ptr<Expression>> *           expression_list;
   vector<Value> *                            value_list;
-  vector<ConditionSqlNode> *                 condition_list;
+  ConditionList *                             condition_list;
   vector<RelAttrSqlNode> *                   rel_attr_list;
   //vector<string> *                           relation_list;
   JoinNodeList *                             join_table_list;
@@ -564,7 +565,7 @@ delete_stmt:    /*  delete 语句的语法解析树*/
       $$ = new ParsedSqlNode(SCF_DELETE);
       $$->deletion.relation_name = $3;
       if ($4 != nullptr) {
-        $$->deletion.conditions.swap(*$4);
+        $$->deletion.conditions = *$4;
         delete $4;
       }
     }
@@ -583,7 +584,7 @@ update_stmt:      /*  update 语句的语法解析树*/
       $$->update.attribute_names.emplace_back($4);
       $$->update.expressions.emplace_back($6);
       if ($8 != nullptr) {
-        $$->update.conditions.swap(*$8);
+        $$->update.conditions=*$8;
         delete $8;
       }
     }
@@ -603,7 +604,7 @@ select_stmt:        /*  select 语句的语法解析树*/
       }
 
       if ($6 != nullptr) {
-        $$->selection.conditions.swap(*$6);
+        $$->selection.conditions = *$6;
         delete $6;
       }
 
@@ -614,12 +615,12 @@ select_stmt:        /*  select 语句的语法解析树*/
       if($5!=nullptr) {
         std::reverse($5->relations.begin(),$5->relations.end());
         $$->selection.relations.insert($$->selection.relations.end(),$5->relations.begin(),$5->relations.end());
-        $$->selection.conditions.insert($$->selection.conditions.end(),$5->conditions.begin(),$5->conditions.end());
+        $$->selection.conditions.conditions.insert($$->selection.conditions.conditions.end(),$5->conditions.conditions.begin(),$5->conditions.conditions.end());
         delete $5;
       }
       if($8 != nullptr)
       {
-        $$->selection.having.swap(*$8);
+        $$->selection.having.swap($8->conditions);
         delete $8;
       }
       if($9 != nullptr)
@@ -891,7 +892,7 @@ join_list:
       delete $3;
       if($4 != nullptr)
       {
-        $$->conditions.insert($$->conditions.end(),$4->begin(),$4->end());
+        $$->conditions.conditions.insert($$->conditions.conditions.end(),$4->conditions.begin(),$4->conditions.end());
         delete $4;
       }
     }
@@ -936,14 +937,22 @@ condition_list:
       $$ = nullptr;
     }
     | condition {
-      $$ = new vector<ConditionSqlNode>;
-      $$->emplace_back(*$1);
+      $$ = new ConditionList;
+      $$->conditions.emplace_back(*$1);
       delete $1;
+      $$->logic_op=(LogicOp)0;
     }
     | condition AND condition_list {
       $$ = $3;
-      $$->emplace_back(*$1);
+      $$->conditions.emplace_back(*$1);
       delete $1;
+      $$->logic_op=(LogicOp)0;
+    }
+    | condition OR condition_list {
+      $$ = $3;
+      $$->conditions.emplace_back(*$1);
+      delete $1;
+      $$->logic_op=(LogicOp)1;
     }
     ;
 condition:

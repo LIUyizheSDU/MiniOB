@@ -96,7 +96,7 @@ RC UpdateStmt::create(Db *db, const UpdateSqlNode &update, Stmt *&stmt)
   unordered_map<string, Table *> table_map;
   table_map.insert(pair<string, Table *>(string(table_name), table));
   RC rc = FilterStmt::create(
-      db, table, &table_map, update.conditions.data(), static_cast<int>(update.conditions.size()), filter_stmt);
+      db, table, &table_map, update.conditions.conditions.data(), static_cast<int>(update.conditions.conditions.size()), filter_stmt,BinderContext(),update.conditions.logic_op);
   if (rc != RC::SUCCESS) {
     return rc;
   }

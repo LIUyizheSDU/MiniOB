@@ -26,6 +26,12 @@ InsertPhysicalOperator::InsertPhysicalOperator(Table *table, vector<Value> &&val
 RC InsertPhysicalOperator::open(Trx *trx)
 {
   Record record;
+  for(Value& value:values_) {
+    if(value.length()>65535){
+      LOG_WARN("value length exceeds limit: %d", value.length());
+      return RC::INVALID_ARGUMENT;
+    }
+  }
   RC     rc = table_->make_record(static_cast<int>(values_.size()), values_.data(), record);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to make record. rc=%s", strrc(rc));

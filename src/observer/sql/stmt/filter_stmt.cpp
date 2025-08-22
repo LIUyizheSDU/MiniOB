@@ -29,7 +29,7 @@ See the Mulan PSL v2 for more details. */
 //}
 // TODO: add expr
 RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
-    const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt, BinderContext binder_context)
+    const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt, BinderContext binder_context,LogicOp logicop)
 {
   RC rc = RC::SUCCESS;
   stmt  = nullptr;
@@ -75,7 +75,7 @@ RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table 
       }
     }
   }
-
+  tmp_stmt->logicop = logicop;
   stmt = tmp_stmt;
   return rc;
 }

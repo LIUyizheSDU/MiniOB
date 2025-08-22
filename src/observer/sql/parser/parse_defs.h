@@ -63,6 +63,12 @@ enum CompOp
   NO_OP
 };
 
+enum LogicOp
+{
+  AND_,
+  OR_,
+} ;
+
 /**
  * @brief 表示一个条件比较
  * @ingroup SQLParser
@@ -76,10 +82,16 @@ struct ConditionSqlNode
   Expression* expr;  ///< left-hand side expression if left_is_attr = 2
 };
 
+struct ConditionList
+{
+  vector<ConditionSqlNode> conditions;  ///< 条件列表
+  LogicOp logic_op;
+};
+
 struct JoinNodeList
 {
   vector<AliasNode> relations;  ///< 表名列表
-  vector<ConditionSqlNode> conditions;
+  ConditionList conditions;
 };
 
 /**
@@ -97,7 +109,7 @@ struct SelectSqlNode
 {
   vector<unique_ptr<Expression>> expressions;  ///< 查询的表达式
   vector<AliasNode>               relations;    ///< 查询的表
-  vector<ConditionSqlNode>       conditions;   ///< 查询条件，使用AND串联起来多个条件
+  ConditionList       conditions;   ///< 查询条件，使用AND串联起来多个条件
   vector<unique_ptr<Expression>> group_by;     ///< group by clause
   vector<ConditionSqlNode>       having;       ///< having clause
   vector<pair<unique_ptr<Expression>, bool>> order_by;     ///< order by clause
@@ -130,7 +142,7 @@ struct InsertSqlNode
 struct DeleteSqlNode
 {
   string                   relation_name;  ///< Relation to delete from
-  vector<ConditionSqlNode> conditions;
+  ConditionList conditions;
 };
 
 /**
@@ -142,7 +154,7 @@ struct UpdateSqlNode
   string                   relation_name;   ///< Relation to update
   vector<string>           attribute_names;  ///< 更新的字段，仅支持一个字段
   vector<Expression*>      expressions;      ///< 更新的值
-  vector<ConditionSqlNode> conditions;
+  ConditionList conditions;
 };
 
 /**
