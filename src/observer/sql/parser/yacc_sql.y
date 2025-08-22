@@ -607,6 +607,10 @@ select_stmt:        /*  select 语句的语法解析树*/
         $$->selection.conditions = *$6;
         delete $6;
       }
+      else 
+      {
+        $$->selection.conditions.logic_op=LogicOp::AND_;
+      }
 
       if ($7 != nullptr) {
         $$->selection.group_by.swap(*$7);
