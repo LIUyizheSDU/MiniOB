@@ -39,6 +39,11 @@ HeapTableEngine::~HeapTableEngine()
 }
 RC HeapTableEngine::insert_record(Record &record, vector<Value> &values)
 {
+  for(int i=0;i<values.size();i++) {
+    if(values[i].length()>65535) {
+      return RC::INVALID_ARGUMENT;
+    }
+  }
   RC rc = RC::SUCCESS;
   rc    = record_handler_->insert_record(record.data(), table_meta_->record_size(), &record.rid());
   if (rc != RC::SUCCESS) {
