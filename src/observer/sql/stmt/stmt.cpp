@@ -79,7 +79,20 @@ RC Stmt::create_stmt(Db *db, ParsedSqlNode &sql_node, Stmt *&stmt)
     }
 
     case SCF_CREATE_TABLE: {
-      return CreateTableStmt::create(db, sql_node.create_table, stmt);
+      if(!sql_node.selection.expressions.empty())
+      {
+        Stmt* select_stmt;
+        RC rc = SelectStmt::create(db, sql_node.selection, select_stmt);
+        if (rc != RC::SUCCESS) {
+          return rc;
+        }
+        return CreateTableStmt::create(db, sql_node.create_table, stmt, select_stmt);
+      }
+      else 
+      {
+        return CreateTableStmt::create(db, sql_node.create_table, stmt);
+      }
+      
     }
 
     case SCF_DESC_TABLE: {

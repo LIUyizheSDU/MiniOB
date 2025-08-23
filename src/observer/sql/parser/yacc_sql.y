@@ -397,6 +397,74 @@ create_table_stmt:    /*create table 语句的语法解析树*/
         create_table.storage_format = $9;
       }
     }
+    |CREATE TABLE ID LBRACE attr_def attr_def_list primary_key RBRACE storage_format select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_TABLE);
+      CreateTableSqlNode &create_table = $$->create_table;
+      create_table.relation_name = $3;
+      //free($3);
+
+      vector<AttrInfoSqlNode> *src_attrs = $6;
+
+      if (src_attrs != nullptr) {
+        create_table.attr_infos.swap(*src_attrs);
+        delete src_attrs;
+      }
+      create_table.attr_infos.emplace_back(*$5);
+      reverse(create_table.attr_infos.begin(), create_table.attr_infos.end());
+      delete $5;
+      if ($7 != nullptr) {
+        create_table.primary_keys.swap(*$7);
+        delete $7;
+      }
+      if ($9 != nullptr) {
+        create_table.storage_format = $9;
+      }
+      if($10 != nullptr)
+      {
+        $$->selection = std::move($10->selection);
+        delete $10;
+      }
+    }
+    |
+    |CREATE TABLE ID LBRACE attr_def attr_def_list primary_key RBRACE storage_format AS select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_TABLE);
+      CreateTableSqlNode &create_table = $$->create_table;
+      create_table.relation_name = $3;
+      //free($3);
+
+      vector<AttrInfoSqlNode> *src_attrs = $6;
+
+      if (src_attrs != nullptr) {
+        create_table.attr_infos.swap(*src_attrs);
+        delete src_attrs;
+      }
+      create_table.attr_infos.emplace_back(*$5);
+      reverse(create_table.attr_infos.begin(), create_table.attr_infos.end());
+      delete $5;
+      if ($7 != nullptr) {
+        create_table.primary_keys.swap(*$7);
+        delete $7;
+      }
+      if ($9 != nullptr) {
+        create_table.storage_format = $9;
+      }
+      if($11 != nullptr)
+      {
+        $$->selection = std::move($11->selection);
+        delete $11;
+      }
+    }
+    |
+    CREATE TABLE ID AS select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_TABLE);
+      CreateTableSqlNode &create_table = $$->create_table;
+      create_table.relation_name = $3;
+      $$->selection = std::move($5->selection);
+      delete $5;
+    }
     ;
     
 attr_def_list:

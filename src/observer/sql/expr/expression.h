@@ -615,6 +615,8 @@ class AliasExpr: public Expression
 
     RC try_get_value(Value &value) const override { return child_->try_get_value(value); }
 
+    int value_length() const override { return child_->value_length(); }
+
     unique_ptr<Expression> &child()  { return child_; }
 
     unique_ptr<Expression> copy() const override {
