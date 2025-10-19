@@ -74,7 +74,7 @@ function prepare_build_dir
 
 function do_init
 {
-  git submodule update --init || return
+  # git submodule update --init || return
   current_dir=$PWD
 
   MAKE_COMMAND="make --silent"
@@ -121,7 +121,7 @@ function do_init
 
   # build limonp
   cd ${TOPDIR}/deps/3rd/cppjieba && \
-    git submodule update --init && \
+    # git submodule update --init && \
     cd deps/limonp && \
     mkdir -p build && cd build && \
     ${CMAKE_COMMAND_THIRD_PARTY} .. -DCMAKE_BUILD_TYPE=Release -DINSTALL_GTEST=OFF -DBUILD_GMOCK=OFF -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=${TOPDIR}/deps/3rd/googletest && \
