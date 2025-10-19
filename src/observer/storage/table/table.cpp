@@ -291,6 +291,7 @@ RC Table::make_record(int value_num, const Value *values, Record &record)
       // 如果是NULL类型，直接跳过
       if(!field->nullable()) {
         LOG_WARN("Field %s does not allow NULL values", field->name());
+        free(record_data);
         return RC::INVALID_ARGUMENT;
       }
       null_map.set_null(field->field_id());
