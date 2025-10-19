@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/sys/rc.h"
 #include "sql/stmt/stmt.h"
 #include "storage/field/field.h"
-
+#include "sql/parser/expression_binder.h"
 class FieldMeta;
 class FilterStmt;
 class Db;
@@ -36,7 +36,7 @@ public:
   StmtType type() const override { return StmtType::SELECT; }
 
 public:
-  static RC create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt);
+  static RC create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderContext binder_context=BinderContext());
 
 public:
   const vector<Table *> &tables() const { return tables_; }
@@ -44,10 +44,14 @@ public:
 
   vector<unique_ptr<Expression>> &query_expressions() { return query_expressions_; }
   vector<unique_ptr<Expression>> &group_by() { return group_by_; }
+  FilterStmt                    *having_filter() const { return having_filter_; }
+  vector<pair<unique_ptr<Expression>, bool>> &order_by() { return order_by_; }
 
 private:
   vector<unique_ptr<Expression>> query_expressions_;
   vector<Table *>                tables_;
   FilterStmt                    *filter_stmt_ = nullptr;
+  FilterStmt                    *having_filter_ = nullptr;
   vector<unique_ptr<Expression>> group_by_;
+  vector<pair<unique_ptr<Expression>, bool>> order_by_;  ///< order by clause, pair<column_name, is_asc>
 };

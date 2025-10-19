@@ -60,6 +60,8 @@ public:
       span<const AttrInfoSqlNode> attributes, const vector<string> &primary_keys, StorageFormat storage_format,
       StorageEngine storage_engine);
 
+
+
   /**
    * 打开一个表
    * @param meta_file 保存表元数据的文件完整路径
@@ -76,25 +78,40 @@ public:
    */
   RC make_record(int value_num, const Value *values, Record &record);
 
+
+  /**
+   * @brief 修改记录
+   * @details 根据给定的字段生成一个记录/行
+   * @param value_num 字段的个数
+   * @param values    每个字段的值
+   * @param attrs     每个字段的名称
+   * @param record    生成的记录数据
+   * @param old_record 原始记录数据
+   */
+  RC modify_record(int value_num, const Value *values, vector<string> &attrs, Record &record, const Record &old_record);
+
+
   /**
    * @brief 在当前的表中插入一条记录
    * @details 在表文件和索引中插入关联数据。这里只管在表中插入数据，不关心事务相关操作。
    * @param record[in/out] 传入的数据包含具体的数据，插入成功会通过此字段返回RID
    */
-  RC insert_record(Record &record);
-  RC delete_record(const Record &record);
-
+  RC insert_record(Record &record, vector<Value> &values);
+  RC delete_record(const Record &record, vector<Value> &values);
+  RC update_record(const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values);
   RC insert_record_with_trx(Record &record, Trx *trx);
   RC delete_record_with_trx(const Record &record, Trx *trx);
   RC update_record_with_trx(const Record &old_record, const Record &new_record, Trx *trx);
   RC get_record(const RID &rid, Record &record);
 
   // TODO refactor
-  RC create_index(Trx *trx, const FieldMeta *field_meta, const char *index_name);
+  RC create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, const char *index_name,bool is_unique);
 
   RC get_record_scanner(RecordScanner *&scanner, Trx *trx, ReadWriteMode mode);
 
   RC get_chunk_scanner(ChunkFileScanner &scanner, Trx *trx, ReadWriteMode mode);
+
+  RC record2values(const Record &record, vector<Value> &values) ;
 
   /**
    * @brief 可以在页面锁保护的情况下访问记录
@@ -107,6 +124,7 @@ public:
 
 public:
   int32_t     table_id() const { return table_meta_.table_id(); }
+  TableEngine* engine()  { return engine_.get(); }
   const char *name() const;
 
   Db *db() const { return db_; }
@@ -132,4 +150,5 @@ private:
   // RecordFileHandler *record_handler_   = nullptr;  /// 记录操作
   // vector<Index *>    indexes_;
   unique_ptr<TableEngine> engine_ = nullptr;
+
 };

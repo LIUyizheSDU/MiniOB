@@ -89,6 +89,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         STRING_T
         FLOAT_T
         VECTOR_T
+        DATE_T
         HELP
         EXIT
         DOT //QUOTE
@@ -114,6 +115,31 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         LE
         GE
         NE
+        LK
+        NOT_LK
+        JOIN
+        INNER
+        UNIQUE
+        NULL_T
+        NOT
+        IS
+        IS_NOT
+        AVG
+        COUNT
+        SUM
+        MAX
+        MIN
+        HAVING
+        ORDER_BY
+        ASC
+        IN
+        NOT_IN
+        EXISTS
+        NOT_EXISTS
+        AS
+        TEXT_T
+        OR
+        
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
 %union {
@@ -127,19 +153,36 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   Expression *                               expression;
   vector<unique_ptr<Expression>> *           expression_list;
   vector<Value> *                            value_list;
-  vector<ConditionSqlNode> *                 condition_list;
+  ConditionList *                             condition_list;
   vector<RelAttrSqlNode> *                   rel_attr_list;
-  vector<string> *                           relation_list;
+  //vector<string> *                           relation_list;
+  JoinNodeList *                             join_table_list;
+  SetValueSqlNode*                           set_value_list;
   vector<string> *                           key_list;
-  char *                                     cstring;
+  AliasNode *                                alias_node;
+  vector<AliasNode> *                        alias_node_list;
+  char *                                     cstring;                             
   int                                        number;
   float                                      floats;
+  bool                                       is_unique;
+  bool                                       is_nullable;
+  vector<pair<unique_ptr<Expression>,bool>> *                order_by; 
+
 }
 
 %token <number> NUMBER
 %token <floats> FLOAT
 %token <cstring> ID
+/*
+%token <cstring> COUNT
+%token <cstring> SUM
+%token <cstring> AVG
+%token <cstring> MAX
+%token <cstring> MIN
+*/
+%token <cstring> DATE_STR
 %token <cstring> SSS
+
 //非终结符
 
 /** type 定义了各种解析后的结果输出的是什么类型。类型对应了 union 中的定义的成员变量名称 **/
@@ -148,17 +191,28 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <value>               value
 %type <number>              number
 %type <cstring>             relation
+%type <cstring>             agg_name
 %type <comp>                comp_op
 %type <rel_attr>            rel_attr
 %type <attr_infos>          attr_def_list
 %type <attr_info>           attr_def
+%type <is_nullable>         nullable
 %type <value_list>          value_list
 %type <condition_list>      where
+%type <order_by>            odlist
+%type <order_by>            order_by_list
+%type <alias_node>          alias_rel
+%type <alias_node_list>     alias_rel_list
+
 %type <condition_list>      condition_list
+%type <condition_list>      on_list
+%type <condition_list>      having_list
 %type <cstring>             storage_format
 %type <key_list>            primary_key
 %type <key_list>            attr_list
-%type <relation_list>       rel_list
+//%type <relation_list>       rel_list
+%type <join_table_list>     join_list  
+%type <set_value_list>      set_list
 %type <expression>          expression
 %type <expression_list>     expression_list
 %type <expression_list>     group_by
@@ -184,12 +238,15 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <sql_node>            help_stmt
 %type <sql_node>            exit_stmt
 %type <sql_node>            command_wrapper
+%type <is_unique>           unique_arg
 // commands should be a list but I use a single command instead
 %type <sql_node>            commands
 
+%nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK IS IS_NOT IN NOT_IN EXISTS NOT_EXISTS AS
 %left '+' '-'
 %left '*' '/'
 %right UMINUS
+
 %%
 
 commands: command_wrapper opt_semicolon  //commands or sqls. parser starts here.
@@ -221,7 +278,7 @@ command_wrapper:
   | set_variable_stmt
   | help_stmt
   | exit_stmt
-    ;
+    ; 
 
 exit_stmt:      
     EXIT {
@@ -285,15 +342,27 @@ desc_table_stmt:
     ;
 
 create_index_stmt:    /*create index 语句的语法解析树*/
-    CREATE INDEX ID ON ID LBRACE ID RBRACE
+    CREATE unique_arg INDEX ID ON ID LBRACE attr_list RBRACE
     {
       $$ = new ParsedSqlNode(SCF_CREATE_INDEX);
       CreateIndexSqlNode &create_index = $$->create_index;
-      create_index.index_name = $3;
-      create_index.relation_name = $5;
-      create_index.attribute_name = $7;
+      create_index.is_unique=$2;
+      create_index.index_name = $4;
+      create_index.relation_name = $6;
+      create_index.attribute_names.swap(*$8);
+      delete $8;
     }
     ;
+unique_arg:
+      /* empty */
+      {
+        $$ = false;
+      }
+      | UNIQUE
+      {
+        $$ = true;
+      }
+
 
 drop_index_stmt:      /*drop index 语句的语法解析树*/
     DROP INDEX ID ON ID
@@ -328,6 +397,74 @@ create_table_stmt:    /*create table 语句的语法解析树*/
         create_table.storage_format = $9;
       }
     }
+    |CREATE TABLE ID LBRACE attr_def attr_def_list primary_key RBRACE storage_format select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_TABLE);
+      CreateTableSqlNode &create_table = $$->create_table;
+      create_table.relation_name = $3;
+      //free($3);
+
+      vector<AttrInfoSqlNode> *src_attrs = $6;
+
+      if (src_attrs != nullptr) {
+        create_table.attr_infos.swap(*src_attrs);
+        delete src_attrs;
+      }
+      create_table.attr_infos.emplace_back(*$5);
+      reverse(create_table.attr_infos.begin(), create_table.attr_infos.end());
+      delete $5;
+      if ($7 != nullptr) {
+        create_table.primary_keys.swap(*$7);
+        delete $7;
+      }
+      if ($9 != nullptr) {
+        create_table.storage_format = $9;
+      }
+      if($10 != nullptr)
+      {
+        $$->selection = std::move($10->selection);
+        delete $10;
+      }
+    }
+    |
+    |CREATE TABLE ID LBRACE attr_def attr_def_list primary_key RBRACE storage_format AS select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_TABLE);
+      CreateTableSqlNode &create_table = $$->create_table;
+      create_table.relation_name = $3;
+      //free($3);
+
+      vector<AttrInfoSqlNode> *src_attrs = $6;
+
+      if (src_attrs != nullptr) {
+        create_table.attr_infos.swap(*src_attrs);
+        delete src_attrs;
+      }
+      create_table.attr_infos.emplace_back(*$5);
+      reverse(create_table.attr_infos.begin(), create_table.attr_infos.end());
+      delete $5;
+      if ($7 != nullptr) {
+        create_table.primary_keys.swap(*$7);
+        delete $7;
+      }
+      if ($9 != nullptr) {
+        create_table.storage_format = $9;
+      }
+      if($11 != nullptr)
+      {
+        $$->selection = std::move($11->selection);
+        delete $11;
+      }
+    }
+    |
+    CREATE TABLE ID AS select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_TABLE);
+      CreateTableSqlNode &create_table = $$->create_table;
+      create_table.relation_name = $3;
+      $$->selection = std::move($5->selection);
+      delete $5;
+    }
     ;
     
 attr_def_list:
@@ -348,21 +485,45 @@ attr_def_list:
     ;
     
 attr_def:
-    ID type LBRACE number RBRACE 
+    ID type LBRACE number RBRACE nullable
     {
       $$ = new AttrInfoSqlNode;
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = $4;
+      if($$->type==AttrType::TEXT) {
+        $$->type = AttrType::CHARS;
+        $$->length = 65535;
+      }
+      $$->is_nullable = $6;
     }
-    | ID type
+    | ID type nullable
     {
       $$ = new AttrInfoSqlNode;
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = 4;
+      if($$->type==AttrType::TEXT) {
+        $$->type = AttrType::CHARS;
+        $$->length = 65535;
+      }
+      $$ -> is_nullable = $3;
     }
     ;
+nullable:
+    /* empty */
+    {
+      $$ = true;
+    }
+    | NULL_T
+    {
+      $$ = true;
+    }
+    | NOT NULL_T
+    {
+      $$ = false;
+    }
+
 number:
     NUMBER {$$ = $1;}
     ;
@@ -371,6 +532,8 @@ type:
     | STRING_T { $$ = static_cast<int>(AttrType::CHARS); }
     | FLOAT_T  { $$ = static_cast<int>(AttrType::FLOATS); }
     | VECTOR_T { $$ = static_cast<int>(AttrType::VECTORS); }
+    | DATE_T   { $$ = static_cast<int>(AttrType::DATES); }
+    | TEXT_T   { $$ = static_cast<int>(AttrType::TEXT); }
     ;
 primary_key:
     /* empty */
@@ -438,6 +601,15 @@ value:
       $$ = new Value((float)$1);
       @$ = @1;
     }
+    | NULL_T {
+      $$ = new Value();
+      $$ -> set_null();
+    }
+    |DATE_STR{
+      char *tmp = common::substr($1,1,strlen($1)-2);
+      $$ = new Value(tmp);
+      free(tmp);
+    }
     |SSS {
       char *tmp = common::substr($1,1,strlen($1)-2);
       $$ = new Value(tmp);
@@ -461,26 +633,32 @@ delete_stmt:    /*  delete 语句的语法解析树*/
       $$ = new ParsedSqlNode(SCF_DELETE);
       $$->deletion.relation_name = $3;
       if ($4 != nullptr) {
-        $$->deletion.conditions.swap(*$4);
+        $$->deletion.conditions = *$4;
         delete $4;
       }
     }
     ;
 update_stmt:      /*  update 语句的语法解析树*/
-    UPDATE ID SET ID EQ value where 
+    UPDATE ID SET ID EQ expression set_list where 
     {
       $$ = new ParsedSqlNode(SCF_UPDATE);
-      $$->update.relation_name = $2;
-      $$->update.attribute_name = $4;
-      $$->update.value = *$6;
-      if ($7 != nullptr) {
-        $$->update.conditions.swap(*$7);
+      if($7!=nullptr)
+      {
+        $$->update.attribute_names.swap($7->attribute_names);
+        $$->update.expressions.swap($7->expressions);
         delete $7;
+      }
+      $$->update.relation_name = $2;
+      $$->update.attribute_names.emplace_back($4);
+      $$->update.expressions.emplace_back($6);
+      if ($8 != nullptr) {
+        $$->update.conditions=*$8;
+        delete $8;
       }
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
-    SELECT expression_list FROM rel_list where group_by
+    SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -493,17 +671,86 @@ select_stmt:        /*  select 语句的语法解析树*/
         delete $4;
       }
 
-      if ($5 != nullptr) {
-        $$->selection.conditions.swap(*$5);
-        delete $5;
+      if ($6 != nullptr) {
+        $$->selection.conditions = *$6;
+        delete $6;
+      }
+      else 
+      {
+        $$->selection.conditions.logic_op=LogicOp::AND_;
       }
 
-      if ($6 != nullptr) {
-        $$->selection.group_by.swap(*$6);
-        delete $6;
+      if ($7 != nullptr) {
+        $$->selection.group_by.swap(*$7);
+        delete $7;
+      } 
+      if($5!=nullptr) {
+        std::reverse($5->relations.begin(),$5->relations.end());
+        $$->selection.relations.insert($$->selection.relations.end(),$5->relations.begin(),$5->relations.end());
+        $$->selection.conditions.conditions.insert($$->selection.conditions.conditions.end(),$5->conditions.conditions.begin(),$5->conditions.conditions.end());
+        delete $5;
+      }
+      if($8 != nullptr)
+      {
+        $$->selection.having.swap($8->conditions);
+        delete $8;
+      }
+      if($9 != nullptr)
+      {
+        $$->selection.order_by.swap(*$9);
+        delete $9;
       }
     }
     ;
+
+order_by_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | ORDER_BY odlist
+    {
+      $$ = $2;
+    }
+
+odlist:
+    expression ASC
+    {
+      $$ = new vector<pair<unique_ptr<Expression>,bool>>;
+      unique_ptr<Expression> ptr($1);
+      $$->push_back({std::move(ptr),true});
+    }
+    | expression
+    {
+      $$ = new vector<pair<unique_ptr<Expression>,bool>>;
+      unique_ptr<Expression> ptr($1);
+      $$->push_back({std::move(ptr),true});
+    }
+    | expression DESC
+    {
+      $$ = new vector<pair<unique_ptr<Expression>,bool>>;
+      unique_ptr<Expression> ptr($1);
+      $$->push_back({std::move(ptr),false});
+    }
+    | odlist COMMA expression ASC
+    {
+      $$ = $1;
+      unique_ptr<Expression> ptr($3);
+      $$->push_back({std::move(ptr),true});
+    }
+    | odlist COMMA expression 
+    {
+      $$ = $1;
+      unique_ptr<Expression> ptr($3);
+      $$->push_back({std::move(ptr),true});
+    }
+    | odlist COMMA expression DESC
+    {
+      $$ = $1;
+      unique_ptr<Expression> ptr($3);
+      $$->push_back({std::move(ptr),false});
+    }
+
 calc_stmt:
     CALC expression_list
     {
@@ -530,6 +777,7 @@ expression_list:
     }
     ;
 expression:
+   
     expression '+' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::ADD, $1, $3, sql_string, &@$);
     }
@@ -542,6 +790,11 @@ expression:
     | expression '/' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::DIV, $1, $3, sql_string, &@$);
     }
+    | agg_name LBRACE expression RBRACE {
+      $$ = new UnboundAggregateExpr($1,$3);
+      delete[] $1;
+      $$->set_name(token_name(sql_string, &@$));
+    }
     | LBRACE expression RBRACE {
       $$ = $2;
       $$->set_name(token_name(sql_string, &@$));
@@ -553,19 +806,84 @@ expression:
       $$ = new ValueExpr(*$1);
       $$->set_name(token_name(sql_string, &@$));
       delete $1;
-    }
+    } 
+    | LBRACE value value_list RBRACE {
+      ValueListExpr *tmp = new ValueListExpr();
+      if($3!=nullptr)
+      {
+        tmp->swap(*$3);
+        delete $3;
+      }
+      vector<Value>& vec = tmp->values();
+      vec.emplace_back(*$2);
+      reverse(vec.begin(),vec.end());
+      $$ = tmp;
+      delete $2;
+    } 
+   
     | rel_attr {
       RelAttrSqlNode *node = $1;
       $$ = new UnboundFieldExpr(node->relation_name, node->attribute_name);
       $$->set_name(token_name(sql_string, &@$));
       delete $1;
     }
+    | LBRACE select_stmt RBRACE
+    {
+      $$ = new SubqueryExpr($2);
+      $$->set_name(token_name(sql_string, &@$));
+    }
+    | ID DOT '*' {
+      $$ = new StarExpr($1);
+    }
     | '*' {
       $$ = new StarExpr();
     }
+    | EXISTS expression {
+      $$ = new ComparisonExpr(EXISTS_OP,nullptr,std::unique_ptr<Expression>($2));
+      $$->set_name(token_name(sql_string, &@$));
+     }
+     | NOT_EXISTS expression {
+      $$ = new ComparisonExpr(NOT_EXISTS_OP,nullptr,std::unique_ptr<Expression>($2));
+      $$->set_name(token_name(sql_string, &@$));
+     }
     // your code here
+     |expression comp_op expression {
+      $$ = new ComparisonExpr($2,std::unique_ptr<Expression>($1),std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
+    }
+     | expression AS ID {
+      auto ptr = unique_ptr<Expression>($1);
+      $$ = new AliasExpr($3,std::move(ptr));
+     }
+     | expression ID {
+      auto ptr = unique_ptr<Expression>($1);
+      $$ = new AliasExpr($2,std::move(ptr));
+     }
+    
+     
+     
     ;
-
+agg_name:
+  COUNT {
+    $$ = new char [6];
+    strcpy($$,"count");
+  }
+  | AVG {
+    $$ = new char [6];
+    strcpy($$,"avg");
+  }
+  | SUM {
+    $$ = new char [6];
+    strcpy($$,"sum");
+  }
+  | MAX {
+    $$ = new char [6];
+    strcpy($$,"max");
+  }
+  | MIN {
+   $$ = new char [6];
+    strcpy($$,"min");
+  }
 rel_attr:
     ID {
       $$ = new RelAttrSqlNode;
@@ -583,6 +901,7 @@ relation:
       $$ = $1;
     }
     ;
+/*
 rel_list:
     relation {
       $$ = new vector<string>();
@@ -597,8 +916,84 @@ rel_list:
 
       $$->insert($$->begin(), $1);
     }
-    ;
+    ;*/
 
+alias_rel_list:
+    alias_rel{
+      $$ = new vector<AliasNode>();
+      $$->push_back(*$1);
+      delete $1;
+    }
+    | alias_rel_list COMMA alias_rel {
+      $$ = $1;
+      $$->push_back(*$3);
+      delete $3;
+    }
+
+alias_rel:
+    relation{
+      $$ = new AliasNode;
+      $$ -> table_name_ = $1;
+    }
+    | relation AS ID
+    {
+      $$ = new AliasNode;
+      $$ -> table_name_ = $1;
+      $$ -> alias_name_ = $3;
+    }
+    | relation ID
+    {
+      $$ = new AliasNode;
+      $$ -> table_name_ = $1;
+      $$ -> alias_name_ = $2;
+    }
+
+join_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | INNER JOIN alias_rel on_list join_list
+    {
+      if ($5 != nullptr) {
+        $$ = $5;
+      } else {
+        $$ = new JoinNodeList;
+      }
+      $$->relations.emplace_back(*$3);
+      delete $3;
+      if($4 != nullptr)
+      {
+        $$->conditions.conditions.insert($$->conditions.conditions.end(),$4->conditions.begin(),$4->conditions.end());
+        delete $4;
+      }
+    }
+
+on_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | ON condition_list
+    {
+      $$ = $2;
+    }
+
+
+set_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | COMMA ID EQ expression set_list{
+      if ($5 != nullptr) {
+        $$ = $5;
+      } else {
+        $$ = new SetValueSqlNode;
+      }
+      $$->attribute_names.push_back($2);
+      $$->expressions.push_back($4);
+    }
 where:
     /* empty */
     {
@@ -614,65 +1009,31 @@ condition_list:
       $$ = nullptr;
     }
     | condition {
-      $$ = new vector<ConditionSqlNode>;
-      $$->emplace_back(*$1);
+      $$ = new ConditionList;
+      $$->conditions.emplace_back(*$1);
       delete $1;
+      $$->logic_op=(LogicOp)0;
     }
     | condition AND condition_list {
       $$ = $3;
-      $$->emplace_back(*$1);
+      $$->conditions.emplace_back(*$1);
       delete $1;
+      $$->logic_op=(LogicOp)0;
+    }
+    | condition OR condition_list {
+      $$ = $3;
+      $$->conditions.emplace_back(*$1);
+      delete $1;
+      $$->logic_op=(LogicOp)1;
     }
     ;
 condition:
-    rel_attr comp_op value
+    expression 
     {
       $$ = new ConditionSqlNode;
-      $$->left_is_attr = 1;
-      $$->left_attr = *$1;
-      $$->right_is_attr = 0;
-      $$->right_value = *$3;
-      $$->comp = $2;
-
-      delete $1;
-      delete $3;
+      $$->expr = $1;
     }
-    | value comp_op value 
-    {
-      $$ = new ConditionSqlNode;
-      $$->left_is_attr = 0;
-      $$->left_value = *$1;
-      $$->right_is_attr = 0;
-      $$->right_value = *$3;
-      $$->comp = $2;
 
-      delete $1;
-      delete $3;
-    }
-    | rel_attr comp_op rel_attr
-    {
-      $$ = new ConditionSqlNode;
-      $$->left_is_attr = 1;
-      $$->left_attr = *$1;
-      $$->right_is_attr = 1;
-      $$->right_attr = *$3;
-      $$->comp = $2;
-
-      delete $1;
-      delete $3;
-    }
-    | value comp_op rel_attr
-    {
-      $$ = new ConditionSqlNode;
-      $$->left_is_attr = 0;
-      $$->left_value = *$1;
-      $$->right_is_attr = 1;
-      $$->right_attr = *$3;
-      $$->comp = $2;
-
-      delete $1;
-      delete $3;
-    }
     ;
 
 comp_op:
@@ -682,6 +1043,12 @@ comp_op:
     | LE { $$ = LESS_EQUAL; }
     | GE { $$ = GREAT_EQUAL; }
     | NE { $$ = NOT_EQUAL; }
+    | LK {$$ = LIKE_OP;}
+    | NOT_LK {$$ = NOT_LIKE_OP;}
+    | IS_NOT {$$ = IS_NOT_OP;}
+    | IS {$$ = IS_OP;}
+    | IN {$$ = IN_OP;}
+    | NOT_IN {$$ = NOT_IN_OP;}
     ;
 
 // your code here
@@ -690,7 +1057,22 @@ group_by:
     {
       $$ = nullptr;
     }
+    | GROUP BY expression_list
+    {
+      $$ = $3;
+    }
     ;
+having_list:
+    /* empty */
+    {
+      $$ = nullptr;
+    }
+    | HAVING condition_list
+    {
+      $$ = $2;
+    }
+
+
 load_data_stmt:
     LOAD DATA INFILE SSS INTO TABLE ID 
     {

@@ -27,6 +27,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/trx/trx.h"
 #include "storage/clog/disk_log_handler.h"
 #include "storage/clog/integrated_log_replayer.h"
+#include "db.h"
 
 using namespace common;
 
@@ -161,6 +162,7 @@ RC Db::create_table(const char *table_name, span<const AttrInfoSqlNode> attribut
 
   // 文件路径可以移到Table模块
   string  table_file_path = table_meta_file(path_.c_str(), table_name);
+  
   Table  *table           = new Table();
   int32_t table_id        = next_table_id_++;
   rc = table->create(this, table_id, table_file_path.c_str(), table_name, path_.c_str(), attributes, primary_keys, storage_format,
@@ -174,6 +176,48 @@ RC Db::create_table(const char *table_name, span<const AttrInfoSqlNode> attribut
   opened_tables_[table_name] = table;
   LOG_INFO("Create table success. table name=%s, table_id:%d", table_name, table_id);
   return RC::SUCCESS;
+}
+
+RC     Db::drop_table(const char *table_name) { 
+  RC rc = RC::SUCCESS;
+
+  auto iter = opened_tables_.find(table_name);
+  if (iter == opened_tables_.end()) {
+    LOG_ERROR("Table %s does not exist.", table_name);
+    return RC::SCHEMA_TABLE_NOT_EXIST;
+  }
+  string  table_file_path = table_meta_file(path_.c_str(), table_name);
+  string table_data_file_path = table_data_file(path_.c_str(), table_name);
+  Table *table = iter->second;
+  TableMeta table_meta = table->table_meta();
+  for(int i=0;i<table_meta.index_num();i++) {
+    const IndexMeta *index = table_meta.index(i);
+    if (index == nullptr) {
+      LOG_ERROR("Index %d does not exist in table %s.", i, table_name);
+      return RC::INVALID_ARGUMENT;
+    }
+    // 删除索引
+    string file_name = string(table_name)+"-"+string(index->name())+".index";
+    if(remove((path_+"/"+file_name).c_str()) != 0) {
+      LOG_ERROR("Failed to remove index file %s, error: %s", file_name.c_str(), strerror(errno));
+      return RC::INVALID_ARGUMENT;
+    }
+  }
+  // 删除表文件
+  if (remove(table_file_path.c_str()) != 0) {
+    LOG_ERROR("Failed to remove table file %s, error: %s", table_file_path.c_str(), strerror(errno));
+    return RC::INVALID_ARGUMENT;
+  }
+  // 删除表数据文件
+  if (remove(table_data_file_path.c_str()) != 0) {
+    LOG_ERROR("Failed to remove table data file %s, error: %s", table_data_file_path.c_str(), strerror(errno));
+    return RC::INVALID_ARGUMENT;
+  }
+
+  opened_tables_.erase(iter);
+  delete table;
+  LOG_INFO("Drop table success. table name=%s", table_name);
+  return rc;
 }
 
 Table *Db::find_table(const char *table_name) const

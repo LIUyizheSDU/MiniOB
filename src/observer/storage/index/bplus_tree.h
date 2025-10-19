@@ -24,6 +24,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/sstream.h"
 #include "common/lang/functional.h"
 #include "common/log/log.h"
+#include "common/null_map.h"
 #include "sql/parser/parse_defs.h"
 #include "storage/buffer/disk_buffer_pool.h"
 #include "storage/record/record_manager.h"
@@ -56,29 +57,60 @@ enum class BplusTreeOperationType
 class AttrComparator
 {
 public:
-  void init(AttrType type, int length)
+  void init(vector<AttrType>& types, vector<int32_t>& lengths)
   {
-    attr_type_   = type;
-    attr_length_ = length;
+    attr_types_   = types;
+    attr_lengths_ = lengths;
   }
 
-  int attr_length() const { return attr_length_; }
-
-  int operator()(const char *v1, const char *v2) const
+  int attr_length() const {
+    int sum_length = 0;
+    for (int i = 0; i < attr_lengths_.size(); i++) {
+      sum_length += attr_lengths_[i];
+    }
+    return sum_length; 
+  }
+  // 按字典序比较各个字段
+  int operator()(const char *v1, const char *v2,int comp_num=0) const
   {
     // TODO: optimized the comparison
-    Value left;
-    left.set_type(attr_type_);
-    left.set_data(v1, attr_length_);
-    Value right;
-    right.set_type(attr_type_);
-    right.set_data(v2, attr_length_);
-    return DataType::type_instance(attr_type_)->compare(left, right);
+    int offset = 0;
+    if(comp_num == 0)
+    {
+      comp_num = attr_types_.size();
+    }
+    offset += sizeof(int); // skip null map
+    NullMap null_map1(v1);
+    NullMap null_map2(v2);
+
+    for(size_t i = 0; i < comp_num; i++) {
+      Value left;
+      left.set_type(attr_types_[i]);
+      left.set_data(v1 + offset, attr_lengths_[i]);
+      Value right;
+      right.set_type(attr_types_[i]);
+      right.set_data(v2 + offset, attr_lengths_[i]);
+      offset += attr_lengths_[i];
+
+      if(null_map1.is_null(i) && null_map2.is_null(i)) {
+        continue;  // both are null, skip
+      } else if (null_map1.is_null(i)) {
+        return -1;  // left is null, right is not
+      } else if (null_map2.is_null(i)) {
+        return 1;  // right is null, left is not
+      }
+
+      int result = DataType::type_instance(attr_types_[i])->compare(left, right);
+      if (result != 0) {
+        return result;
+      }
+    }
+    return 0;
   }
 
 private:
-  AttrType attr_type_;
-  int      attr_length_;
+  vector<AttrType> attr_types_;
+  vector<int32_t> attr_lengths_;
 };
 
 /**
@@ -89,7 +121,10 @@ private:
 class KeyComparator
 {
 public:
-  void init(AttrType type, int length) { attr_comparator_.init(type, length); }
+  void init(vector<AttrType>& types, vector<int32_t>& lengths)
+  {
+    attr_comparator_.init(types, lengths);
+  }
 
   const AttrComparator &attr_comparator() const { return attr_comparator_; }
 
@@ -99,9 +134,9 @@ public:
     if (result != 0) {
       return result;
     }
-
-    const RID *rid1 = (const RID *)(v1 + attr_comparator_.attr_length());
-    const RID *rid2 = (const RID *)(v2 + attr_comparator_.attr_length());
+    //+bitmap offset
+    const RID *rid1 = (const RID *)(v1 + attr_comparator_.attr_length()+sizeof(int));
+    const RID *rid2 = (const RID *)(v2 + attr_comparator_.attr_length()+sizeof(int));
     return RID::compare(rid1, rid2);
   }
 
@@ -116,23 +151,40 @@ private:
 class AttrPrinter
 {
 public:
-  void init(AttrType type, int length)
+  void init(vector<AttrType>& types, vector<int32_t>& lengths)
   {
-    attr_type_   = type;
-    attr_length_ = length;
+    attr_types_   = types;
+    attr_lengths_ = lengths;
   }
 
-  int attr_length() const { return attr_length_; }
+  int attr_length() const {
+    int sum_length = 0;
+    for (int i = 0; i < attr_lengths_.size(); i++) {
+      sum_length += attr_lengths_[i];
+    }
+    return sum_length;
+  }
 
   string operator()(const char *v) const
   {
-    Value value(attr_type_, const_cast<char *>(v), attr_length_);
-    return value.to_string();
+    stringstream ss;
+    ss << "{";
+    int offset = 0;
+    for (size_t i = 0; i < attr_types_.size(); i++) {
+      Value value(attr_types_[i], const_cast<char *>(v + offset), attr_lengths_[i]);
+      ss << attr_type_to_string(attr_types_[i]) << ":" << value.to_string();
+      if (i < attr_types_.size() - 1) {
+        ss << ",";
+      }
+      offset += attr_lengths_[i];
+    }
+    ss << "}";
+    return ss.str();
   }
 
 private:
-  AttrType attr_type_;
-  int      attr_length_;
+  vector<AttrType> attr_types_;
+  vector<int32_t> attr_lengths_;
 };
 
 /**
@@ -142,7 +194,7 @@ private:
 class KeyPrinter
 {
 public:
-  void init(AttrType type, int length) { attr_printer_.init(type, length); }
+  void init(vector<AttrType>& types, vector<int32_t>& lengths) { attr_printer_.init(types, lengths); }
 
   const AttrPrinter &attr_printer() const { return attr_printer_; }
 
@@ -176,17 +228,26 @@ struct IndexFileHeader
   PageNum  root_page;          ///< 根节点在磁盘中的页号
   int32_t  internal_max_size;  ///< 内部节点最大的键值对数
   int32_t  leaf_max_size;      ///< 叶子节点最大的键值对数
-  int32_t  attr_length;        ///< 键值的长度
+  int32_t attr_lengths[20];        ///< 键值的长度
+  int attr_num;
   int32_t  key_length;         ///< attr length + sizeof(RID)
-  AttrType attr_type;          ///< 键值的类型
+  AttrType attr_types[20];  ///< 键值的类型
 
   const string to_string() const
   {
     stringstream ss;
 
-    ss << "attr_length:" << attr_length << ","
-       << "key_length:" << key_length << ","
-       << "attr_type:" << attr_type_to_string(attr_type) << ","
+    ss << "attr_length:" <<"[" ;
+    for (const auto& length : attr_lengths) {
+      ss << length << ",";
+    }
+    ss << "],"
+       << "key_length:" << key_length << ",";
+    ss << "attr_type:" << "[" ;
+    for (const auto& type : attr_types) {
+       ss << attr_type_to_string(type) << ",";
+    }
+    ss << "],"
        << "root_page:" << root_page << ","
        << "internal_max_size:" << internal_max_size << ","
        << "leaf_max_size:" << leaf_max_size << ";";
@@ -459,9 +520,9 @@ public:
    * @param internal_max_size 内部节点最大大小
    * @param leaf_max_size 叶子节点最大大小
    */
-  RC create(LogHandler &log_handler, BufferPoolManager &bpm, const char *file_name, AttrType attr_type, int attr_length,
+  RC create(LogHandler &log_handler, BufferPoolManager &bpm, const char *file_name, vector<AttrType>& attr_types, vector<int>& attr_lengths,
       int internal_max_size = -1, int leaf_max_size = -1);
-  RC create(LogHandler &log_handler, DiskBufferPool &buffer_pool, AttrType attr_type, int attr_length,
+  RC create(LogHandler &log_handler, DiskBufferPool &buffer_pool,  vector<AttrType>& attr_types,  vector<int>& attr_lengths,
       int internal_max_size = -1, int leaf_max_size = -1);
 
   /**
@@ -484,14 +545,14 @@ public:
    * 即向索引中插入一个值为（user_key，rid）的键值对
    * @note 这里假设user_key的内存大小与attr_length 一致
    */
-  RC insert_entry(const char *user_key, const RID *rid);
+  RC insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, bool is_unique, vector<Value> &values);
 
   /**
    * @brief 从IndexHandle句柄对应的索引中删除一个值为（user_key，rid）的索引项
    * @return RECORD_INVALID_KEY 指定值不存在
    * @note 这里假设user_key的内存大小与attr_length 一致
    */
-  RC delete_entry(const char *user_key, const RID *rid);
+  RC delete_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, vector<Value> &values);
 
   bool is_empty() const;
 
@@ -500,7 +561,8 @@ public:
    * @param key_len user_key的长度
    * @param rid  返回值，记录记录所在的页面号和slot
    */
-  RC get_entry(const char *user_key, int key_len, list<RID> &rids);
+  RC get_entry(const char *user_key, int key_len, list<RID> &rids, int comp_num, vector<Value> &values);
+  
 
   RC sync();
 
@@ -633,7 +695,8 @@ protected:
   RC adjust_root(BplusTreeMiniTransaction &mtr, Frame *root_frame);
 
 private:
-  common::MemPoolItem::item_unique_ptr make_key(const char *user_key, const RID &rid);
+  common::MemPoolItem::item_unique_ptr make_key(const char *record_data, vector<const FieldMeta *> &field_metas, const RID &rid,vector<Value> &values);
+  common::MemPoolItem::item_unique_ptr make_key(const char *record_data,  const RID &rid,vector<int> &attr_lengths,vector<AttrType>& attr_types,bool is_left, vector<Value> &values,int comp_num=0);
 
 protected:
   LogHandler     *log_handler_      = nullptr;  /// 日志处理器
@@ -676,7 +739,7 @@ public:
    * TODO 重构参数表示方法
    */
   RC open(const char *left_user_key, int left_len, bool left_inclusive, const char *right_user_key, int right_len,
-      bool right_inclusive);
+      bool right_inclusive, vector<int> &attr_lengths,vector<AttrType>&types,int comp_num,vector<Value>& left_values,vector<Value>& right_values);
 
   /**
    * @brief 获取下一条记录

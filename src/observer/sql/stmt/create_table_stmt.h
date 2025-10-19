@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/string.h"
 #include "common/lang/vector.h"
 #include "sql/stmt/stmt.h"
-
+#include "sql/operator/physical_operator.h"
 class Db;
 
 /**
@@ -29,24 +29,33 @@ class CreateTableStmt : public Stmt
 {
 public:
   CreateTableStmt(const string &table_name, const vector<AttrInfoSqlNode> &attr_infos, const vector<string> &pks,
-      StorageFormat storage_format)
-      : table_name_(table_name), attr_infos_(attr_infos), primary_keys_(pks), storage_format_(storage_format)
+      StorageFormat storage_format, Stmt* select_stmt=nullptr)
+      : table_name_(table_name), attr_infos_(attr_infos),  select_stmt_(select_stmt),primary_keys_(pks), storage_format_(storage_format)
   {}
-  virtual ~CreateTableStmt() = default;
+  virtual ~CreateTableStmt() {
+    if(select_stmt_) {
+      delete select_stmt_;
+      select_stmt_ = nullptr;
+    }
+  }
 
   StmtType type() const override { return StmtType::CREATE_TABLE; }
 
   const string                  &table_name() const { return table_name_; }
   const vector<AttrInfoSqlNode> &attr_infos() const { return attr_infos_; }
   const vector<string>          &primary_keys() const { return primary_keys_; }
+  Stmt*                   select_stmt() const { return select_stmt_; }
   const StorageFormat            storage_format() const { return storage_format_; }
+  unique_ptr<PhysicalOperator> &select_physical_operator() { return select_physical_operator_; }
 
-  static RC            create(Db *db, const CreateTableSqlNode &create_table, Stmt *&stmt);
+  static RC            create(Db *db, const CreateTableSqlNode &create_table, Stmt *&stmt, Stmt* select_stmt=nullptr);
   static StorageFormat get_storage_format(const char *format_str);
 
 private:
   string                  table_name_;
   vector<AttrInfoSqlNode> attr_infos_;
+  Stmt*                   select_stmt_; // for create table as select
   vector<string>          primary_keys_;
   StorageFormat           storage_format_;
+  unique_ptr<PhysicalOperator> select_physical_operator_=nullptr;
 };

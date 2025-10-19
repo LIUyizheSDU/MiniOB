@@ -59,7 +59,7 @@ enum class OpType
   HASHGROUPBY,
   ANALYZE,
   FILTER,
-  SCALARGROUPBY
+  SCALARGROUPBY,
 };
 
 // TODO: OperatorNode is the abstrace class of logical/physical operator

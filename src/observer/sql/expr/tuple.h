@@ -20,8 +20,10 @@ See the Mulan PSL v2 for more details. */
 #include "sql/parser/parse.h"
 #include "common/value.h"
 #include "storage/record/record.h"
-
+#include "common/null_map.h"
 class Table;
+
+
 
 /**
  * @defgroup Tuple
@@ -210,16 +212,34 @@ public:
 
   RC find_cell(const TupleCellSpec &spec, Value &cell) const override
   {
+    RC rc = RC::SUCCESS;
     const char *table_name = spec.table_name();
     const char *field_name = spec.field_name();
     if (0 != strcmp(table_name, table_->name())) {
       return RC::NOTFOUND;
     }
+    
+    Value null_value;
+    if(strcmp("null_bitmap",speces_[speces_.size() - 1]->field().field_name())!=0)
+    {
+      return RC::INVALID_ARGUMENT;
+    }
+    rc = cell_at(speces_.size()-1, null_value);
+    if (OB_FAIL(rc)) {
+      LOG_WARN("failed to get null bitmap cell. table name=%s", table_->name());
+      return rc;
+    }
+    NullMap null_map(null_value.get_int());
 
     for (size_t i = 0; i < speces_.size(); ++i) {
       const FieldExpr *field_expr = speces_[i];
       const Field     &field      = field_expr->field();
       if (0 == strcmp(field_name, field.field_name())) {
+        if(null_map.is_null(field.meta()->field_id()))
+        {
+          cell.set_null();
+          return RC::SUCCESS;
+        }
         return cell_at(i, cell);
       }
     }
@@ -345,13 +365,26 @@ public:
     ASSERT(cells_.size() == specs_.size(), "cells_.size()=%d, specs_.size()=%d", cells_.size(), specs_.size());
 
     const int size = static_cast<int>(specs_.size());
+    int pos=-1;
+    NullMap nullmap;
     for (int i = 0; i < size; i++) {
       if (specs_[i].equals(spec)) {
         cell = cells_[i];
-        return RC::SUCCESS;
+        pos=i;
+       // return RC::SUCCESS;
+      }
+      if(strcmp("null_bitmap",specs_[i].field_name())==0)
+      {
+        nullmap = NullMap(cells_[i].get_int());
       }
     }
-    return RC::NOTFOUND;
+    if(pos==-1)
+      return RC::NOTFOUND;
+    if(nullmap.is_null(pos))
+    {
+      cell.set_null();
+    }
+    return RC::SUCCESS;
   }
 
   static RC make(const Tuple &tuple, ValueListTuple &value_list)

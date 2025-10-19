@@ -19,12 +19,27 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/sstream.h"
 #include "common/lang/string.h"
 #include "common/log/log.h"
-
+#include "common/type/date_type.h"
+extern bool check_date_format(const string &data);
+int date_to_int(const string &data)
+{
+  //printf("date_to_int: %s\n", data.c_str());
+  
+  // int year  = stoi(data.substr(0, 4));
+  // int month = stoi(data.substr(5, 2));
+  // int day   = stoi(data.substr(8, 2));
+  // return year * 10000 + month * 100 + day;
+  //考虑没有前导0的情况
+  int year,month,day;
+  sscanf(data.c_str(), "%d-%d-%d", &year, &month, &day);
+  return year * 10000 + month * 100 + day;
+}
 Value::Value(int val) { set_int(val); }
 
 Value::Value(float val) { set_float(val); }
 
 Value::Value(bool val) { set_boolean(val); }
+
 
 Value::Value(const char *s, int len /*= 0*/) { set_string(s, len); }
 
@@ -125,6 +140,12 @@ void Value::set_data(char *data, int length)
       value_.bool_value_ = *(int *)data != 0;
       length_            = length;
     } break;
+    case AttrType::DATES: {
+      value_.int_value_ = *(int *)data;
+      length_           = length;
+    } break;
+    
+
     default: {
       LOG_WARN("unknown data type: %d", attr_type_);
     } break;
@@ -157,6 +178,14 @@ void Value::set_boolean(bool val)
 void Value::set_string(const char *s, int len /*= 0*/)
 {
   reset();
+  string tmp(s);
+  if(check_date_format(tmp))
+  {
+    attr_type_ = AttrType::DATES;
+    value_.int_value_ = date_to_int(tmp);
+    length_           = sizeof(value_.int_value_);
+    return;
+  }
   attr_type_ = AttrType::CHARS;
   if (s == nullptr) {
     value_.pointer_value_ = nullptr;
@@ -174,7 +203,10 @@ void Value::set_string(const char *s, int len /*= 0*/)
     value_.pointer_value_[len] = '\0';
   }
 }
+void Value::set_date(const char *data, int length)
+{
 
+}
 void Value::set_value(const Value &value)
 {
   switch (value.attr_type_) {
@@ -189,6 +221,13 @@ void Value::set_value(const Value &value)
     } break;
     case AttrType::BOOLEANS: {
       set_boolean(value.get_boolean());
+    } break;
+    case AttrType::DATES: {
+      set_int(value.get_int());
+      this->attr_type_ = AttrType::DATES;
+    } break;
+    case AttrType::NULLS: {
+      set_null();
     } break;
     default: {
       ASSERT(false, "got an invalid value type");
@@ -251,6 +290,9 @@ int Value::get_int() const
     case AttrType::BOOLEANS: {
       return (int)(value_.bool_value_);
     }
+    case AttrType::DATES: {
+      return (int)value_.int_value_;
+    }
     default: {
       LOG_WARN("unknown data type. type=%d", attr_type_);
       return 0;
@@ -278,6 +320,9 @@ float Value::get_float() const
     } break;
     case AttrType::BOOLEANS: {
       return float(value_.bool_value_);
+    } break;
+    case AttrType::DATES: {
+      return float(value_.int_value_) ; 
     } break;
     default: {
       LOG_WARN("unknown data type. type=%d", attr_type_);
@@ -319,6 +364,9 @@ bool Value::get_boolean() const
     } break;
     case AttrType::BOOLEANS: {
       return value_.bool_value_;
+    } break;
+    case AttrType::DATES: {
+      return value_.int_value_ != 0;
     } break;
     default: {
       LOG_WARN("unknown data type. type=%d", attr_type_);

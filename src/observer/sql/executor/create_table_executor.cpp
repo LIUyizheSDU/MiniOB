@@ -20,6 +20,7 @@ See the Mulan PSL v2 for more details. */
 #include "session/session.h"
 #include "sql/stmt/create_table_stmt.h"
 #include "storage/db/db.h"
+#include "storage/trx/trx.h"
 
 RC CreateTableExecutor::execute(SQLStageEvent *sql_event)
 {
@@ -33,6 +34,64 @@ RC CreateTableExecutor::execute(SQLStageEvent *sql_event)
 
   const char *table_name = create_table_stmt->table_name().c_str();
   RC rc = session->get_current_db()->create_table(table_name, create_table_stmt->attr_infos(), create_table_stmt->primary_keys(), create_table_stmt->storage_format());
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("failed to create table. rc=%d:%s", rc, strrc(rc));
+    return rc;
+  }
+  if(create_table_stmt->select_physical_operator().get()!=nullptr) {
+    PhysicalOperator* select_physical_operator = create_table_stmt->select_physical_operator().get();
+    Trx *trx = session->current_trx();
+    trx->start_if_need();
+    rc = select_physical_operator->open(trx);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to open select physical operator. rc=%d:%s", rc, strrc(rc));
+      return rc;
+    }
+    while(OB_SUCC(select_physical_operator->next())) {
+      Tuple* tuple = select_physical_operator->current_tuple();
+      if(tuple==nullptr) {
+        rc = RC::INTERNAL;
+        LOG_WARN("failed to get current tuple from select physical operator. rc=%d:%s", rc, strrc(rc));
+        return rc;
+      }
+      std::vector<Value> values;
+      int num = tuple->cell_num();
+      for(int i = 0; i < num; i++) {
+        Value value;
+        rc = tuple->cell_at(i, value);
+        if (rc != RC::SUCCESS) {
+          LOG_WARN("failed to get value from tuple. rc=%d:%s", rc, strrc(rc));
+          return rc;
+        }
+        values.push_back(value);
+      }
+      ASSERT(values.size()==create_table_stmt->attr_infos().size(),"value num must match attr num");
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to get values from tuple. rc=%d:%s", rc, strrc(rc));
+        return rc;
+      }
+
+      Table* table = session->get_current_db()->find_table(table_name);
+      if (table == nullptr) {
+        rc = RC::SCHEMA_TABLE_NOT_EXIST;
+        LOG_WARN("failed to find table %s. rc=%d:%s", table_name, rc, strrc(rc));
+        return rc;
+      }
+      Record record;
+      rc = table->make_record(values.size(),values.data(), record);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to make record. rc=%d:%s", rc, strrc(rc));
+        return rc;
+      }
+      rc = trx->insert_record(table, record, values);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to insert record. rc=%d:%s", rc, strrc(rc));
+        return rc;
+      }
+    }
+    rc = select_physical_operator->close();
+    
+  }
 
   return rc;
 }

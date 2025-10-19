@@ -97,7 +97,7 @@ RC PredicatePushdownRewriter::get_exprs_can_pushdown(
     // 或 操作的比较，太复杂，现在不考虑
     if (conjunction_expr->conjunction_type() == ConjunctionExpr::Type::OR) {
       LOG_WARN("unsupported or operation");
-      rc = RC::UNIMPLEMENTED;
+     // rc = RC::UNIMPLEMENTED;
       return rc;
     }
 
@@ -127,12 +127,15 @@ RC PredicatePushdownRewriter::get_exprs_can_pushdown(
     if (left_expr->type() != ExprType::FIELD && right_expr->type() != ExprType::FIELD) {
       return rc;
     }
-    if (left_expr->type() != ExprType::FIELD && left_expr->type() != ExprType::VALUE &&
-        right_expr->type() != ExprType::FIELD && right_expr->type() != ExprType::VALUE) {
-      return rc;
-    }
+    // if (left_expr->type() != ExprType::FIELD && left_expr->type() != ExprType::VALUE &&
+    //     right_expr->type() != ExprType::FIELD && right_expr->type() != ExprType::VALUE) {
+    //   return rc;
+    // }
 
-    pushdown_exprs.emplace_back(std::move(expr));
+    if((left_expr->type()==ExprType::FIELD && right_expr->type()==ExprType::VALUE) || (left_expr->type()==ExprType::VALUE && right_expr->type()==ExprType::FIELD))
+    {
+      pushdown_exprs.emplace_back(std::move(expr));
+    }
   }
   return rc;
 }

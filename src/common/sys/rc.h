@@ -84,7 +84,11 @@ See the Mulan PSL v2 for more details. */
   DEFINE_RC(INVALID_TOKEN)               \
   DEFINE_RC(UNEXPECTED_END_OF_STRING)    \
   DEFINE_RC(SYNTAX_ERROR)                \
-  DEFINE_RC(UNSUPPORTED)
+  DEFINE_RC(UNSUPPORTED)                 \
+  DEFINE_RC(MULTI_COLUMN_SUBQUERY)       \
+  DEFINE_RC(SUBQUERY_INVALID_ROW_NUM)    \
+  DEFINE_RC(UNIQUE_KEY_VIOLATION)        
+
 
 enum class RC
 {

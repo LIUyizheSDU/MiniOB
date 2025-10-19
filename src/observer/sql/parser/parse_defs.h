@@ -19,8 +19,9 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/memory.h"
 #include "common/value.h"
 #include "common/lang/utility.h"
-
+//#include "sql/expr/expression.h"
 class Expression;
+class AliasNode;
 
 /**
  * @defgroup SQLParser SQL Parser
@@ -51,8 +52,22 @@ enum CompOp
   LESS_THAN,    ///< "<"
   GREAT_EQUAL,  ///< ">="
   GREAT_THAN,   ///< ">"
+  LIKE_OP,         ///< "LIKE"
+  NOT_LIKE_OP,     ///< "NOT LIKE"
+  IS_OP,          ///< "IS"
+  IS_NOT_OP,      ///< "IS NOT"
+  IN_OP,          ///< "IN"
+  NOT_IN_OP,     ///< "NOT IN"
+  EXISTS_OP,
+  NOT_EXISTS_OP,
   NO_OP
 };
+
+enum LogicOp
+{
+  AND_,
+  OR_,
+} ;
 
 /**
  * @brief 表示一个条件比较
@@ -64,15 +79,19 @@ enum CompOp
  */
 struct ConditionSqlNode
 {
-  int left_is_attr;              ///< TRUE if left-hand side is an attribute
-                                 ///< 1时，操作符左边是属性名，0时，是属性值
-  Value          left_value;     ///< left-hand side value if left_is_attr = FALSE
-  RelAttrSqlNode left_attr;      ///< left-hand side attribute
-  CompOp         comp;           ///< comparison operator
-  int            right_is_attr;  ///< TRUE if right-hand side is an attribute
-                                 ///< 1时，操作符右边是属性名，0时，是属性值
-  RelAttrSqlNode right_attr;     ///< right-hand side attribute if right_is_attr = TRUE 右边的属性
-  Value          right_value;    ///< right-hand side value if right_is_attr = FALSE
+  Expression* expr;  ///< left-hand side expression if left_is_attr = 2
+};
+
+struct ConditionList
+{
+  vector<ConditionSqlNode> conditions;  ///< 条件列表
+  LogicOp logic_op;
+};
+
+struct JoinNodeList
+{
+  vector<AliasNode> relations;  ///< 表名列表
+  ConditionList conditions;
 };
 
 /**
@@ -89,9 +108,11 @@ struct ConditionSqlNode
 struct SelectSqlNode
 {
   vector<unique_ptr<Expression>> expressions;  ///< 查询的表达式
-  vector<string>                 relations;    ///< 查询的表
-  vector<ConditionSqlNode>       conditions;   ///< 查询条件，使用AND串联起来多个条件
+  vector<AliasNode>               relations;    ///< 查询的表
+  ConditionList       conditions;   ///< 查询条件，使用AND串联起来多个条件
   vector<unique_ptr<Expression>> group_by;     ///< group by clause
+  vector<ConditionSqlNode>       having;       ///< having clause
+  vector<pair<unique_ptr<Expression>, bool>> order_by;     ///< order by clause
 };
 
 /**
@@ -121,7 +142,7 @@ struct InsertSqlNode
 struct DeleteSqlNode
 {
   string                   relation_name;  ///< Relation to delete from
-  vector<ConditionSqlNode> conditions;
+  ConditionList conditions;
 };
 
 /**
@@ -131,9 +152,9 @@ struct DeleteSqlNode
 struct UpdateSqlNode
 {
   string                   relation_name;   ///< Relation to update
-  string                   attribute_name;  ///< 更新的字段，仅支持一个字段
-  Value                    value;           ///< 更新的值，仅支持一个字段
-  vector<ConditionSqlNode> conditions;
+  vector<string>           attribute_names;  ///< 更新的字段，仅支持一个字段
+  vector<Expression*>      expressions;      ///< 更新的值
+  ConditionList conditions;
 };
 
 /**
@@ -146,6 +167,7 @@ struct AttrInfoSqlNode
   AttrType type;    ///< Type of attribute
   string   name;    ///< Attribute name
   size_t   length;  ///< Length of attribute
+  bool     is_nullable;  ///< 是否允许为NULL
 };
 
 /**
@@ -191,7 +213,8 @@ struct CreateIndexSqlNode
 {
   string index_name;      ///< Index name
   string relation_name;   ///< Relation name
-  string attribute_name;  ///< Attribute name
+  bool is_unique;         ///< 是否唯一索引
+  vector<string> attribute_names;  ///< Attribute name
 };
 
 /**
@@ -262,6 +285,18 @@ struct ErrorSqlNode
   int    column;
 };
 
+struct SetValueSqlNode
+{
+  std::vector<std::string>      attribute_names;        
+  std::vector<Expression*>      expressions;      
+};
+
+struct AliasNode
+{
+  string table_name_;
+  string alias_name_;
+};
+
 /**
  * @brief 表示一个SQL语句的类型
  * @ingroup SQLParser
@@ -315,6 +350,8 @@ public:
   LoadDataSqlNode     load_data;
   ExplainSqlNode      explain;
   SetVariableSqlNode  set_variable;
+  SetValueSqlNode     set_value;  ///< 设置变量的值
+  
 
 public:
   ParsedSqlNode();

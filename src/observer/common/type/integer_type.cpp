@@ -16,6 +16,9 @@ See the Mulan PSL v2 for more details. */
 
 int IntegerType::compare(const Value &left, const Value &right) const
 {
+  if(right.attr_type() == AttrType::NULLS) {
+    return left.attr_type() == AttrType::NULLS ? 0 : 1; // NULL < any non-NULL
+  }
   ASSERT(left.attr_type() == AttrType::INTS, "left type is not integer");
   ASSERT(right.attr_type() == AttrType::INTS || right.attr_type() == AttrType::FLOATS, "right type is not numeric");
   if (right.attr_type() == AttrType::INTS) {
@@ -36,6 +39,19 @@ RC IntegerType::cast_to(const Value &val, AttrType type, Value &result) const
     result.set_float(float_value);
     return RC::SUCCESS;
   }
+  case AttrType::INTS: {
+    result.set_int(val.get_int());
+    return RC::SUCCESS;
+  }
+  case AttrType::CHARS: {
+    string str_value;
+    RC rc = to_string(val, str_value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    result.set_string(str_value.c_str(), static_cast<int>(str_value.length()));
+    return RC::SUCCESS;
+  }
   default:
     LOG_WARN("unsupported type %d", type);
     return RC::SCHEMA_FIELD_TYPE_MISMATCH;
@@ -44,24 +60,44 @@ RC IntegerType::cast_to(const Value &val, AttrType type, Value &result) const
 
 RC IntegerType::add(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(left.get_int() + right.get_int());
   return RC::SUCCESS;
 }
 
 RC IntegerType::subtract(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(left.get_int() - right.get_int());
   return RC::SUCCESS;
 }
 
 RC IntegerType::multiply(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(left.get_int() * right.get_int());
   return RC::SUCCESS;
 }
 
 RC IntegerType::negative(const Value &val, Value &result) const
 {
+  if(val.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_int(-val.get_int());
   return RC::SUCCESS;
 }
@@ -87,5 +123,19 @@ RC IntegerType::to_string(const Value &val, string &result) const
   stringstream ss;
   ss << val.value_.int_value_;
   result = ss.str();
+  return RC::SUCCESS;
+}
+RC IntegerType::MaxValue(Value &result) const
+{
+  // 设置 result 为一个非常大的整数值，例如 INT32_MAX
+  result.set_int(INT32_MAX);
+  result.set_type(AttrType::INTS);
+  return RC::SUCCESS;
+}
+RC IntegerType::MinValue(Value &result) const
+{
+  // 设置 result 为一个非常小的整数值，例如 INT32_MIN
+  result.set_int(INT32_MIN);
+  result.set_type(AttrType::INTS);
   return RC::SUCCESS;
 }

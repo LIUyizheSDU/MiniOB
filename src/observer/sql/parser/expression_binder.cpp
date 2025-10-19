@@ -17,6 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/ranges.h"
 #include "sql/parser/expression_binder.h"
 #include "sql/expr/expression_iterator.h"
+#include "sql/stmt/select_stmt.h"
 
 using namespace common;
 
@@ -35,7 +36,8 @@ static void wildcard_fields(Table *table, vector<unique_ptr<Expression>> &expres
 {
   const TableMeta &table_meta = table->table_meta();
   const int        field_num  = table_meta.field_num();
-  for (int i = table_meta.sys_field_num(); i < field_num; i++) {
+  // -1 for null bitmap
+  for (int i = table_meta.sys_field_num(); i < field_num-1; i++) {
     Field      field(table, table_meta.field(i));
     FieldExpr *field_expr = new FieldExpr(field);
     field_expr->set_name(field.field_name());
@@ -43,7 +45,7 @@ static void wildcard_fields(Table *table, vector<unique_ptr<Expression>> &expres
   }
 }
 
-RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -70,12 +72,16 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
       return bind_value_expression(expr, bound_expressions);
     } break;
 
+    case ExprType::VALUE_LIST: {
+      return bind_value_list_expression(expr, bound_expressions);
+    }
+
     case ExprType::CAST: {
       return bind_cast_expression(expr, bound_expressions);
     } break;
 
     case ExprType::COMPARISON: {
-      return bind_comparison_expression(expr, bound_expressions);
+      return bind_comparison_expression(expr, bound_expressions,db);
     } break;
 
     case ExprType::CONJUNCTION: {
@@ -90,6 +96,12 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
       ASSERT(false, "shouldn't be here");
     } break;
 
+    case ExprType::SUBQUERY: {
+      return bind_subquery_expression(expr, bound_expressions,db);
+    } break;
+    case ExprType::ALIAS: {
+      return bind_alias_expression(expr, bound_expressions);
+    }
     default: {
       LOG_WARN("unknown expression type: %d", static_cast<int>(expr->type()));
       return RC::INTERNAL;
@@ -111,6 +123,7 @@ RC ExpressionBinder::bind_star_expression(
 
   const char *table_name = star_expr->table_name();
   if (!is_blank(table_name) && 0 != strcmp(table_name, "*")) {
+    context_.alias2table(table_name);
     Table *table = context_.find_table(table_name);
     if (nullptr == table) {
       LOG_INFO("no such table in from list: %s", table_name);
@@ -144,13 +157,31 @@ RC ExpressionBinder::bind_unbound_field_expression(
 
   Table *table = nullptr;
   if (is_blank(table_name)) {
-    if (context_.query_tables().size() != 1) {
-      LOG_INFO("cannot determine table for field: %s", field_name);
-      return RC::SCHEMA_TABLE_NOT_EXIST;
+    if (context_.query_tables().size() == 1) {
+      table = context_.query_tables()[0];
+    }
+    else
+    {
+      for (Table *t : context_.query_tables()) {
+        if (t->table_meta().field(field_name) != nullptr) {
+          if (table != nullptr) {
+            LOG_INFO("ambiguous field: %s", field_name);
+            return RC::SCHEMA_FIELD_MISSING;
+          }
+          table = t;
+        }
+      }
+      if(table==nullptr)
+      {
+        LOG_INFO("no such table for field: %s", field_name);
+        return RC::SCHEMA_TABLE_NOT_EXIST;
+      }
     }
 
-    table = context_.query_tables()[0];
+    
+    
   } else {
+    context_.alias2table(table_name);
     table = context_.find_table(table_name);
     if (nullptr == table) {
       LOG_INFO("no such table in from list: %s", table_name);
@@ -223,7 +254,7 @@ RC ExpressionBinder::bind_cast_expression(
 }
 
 RC ExpressionBinder::bind_comparison_expression(
-    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions)
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db)
 {
   if (nullptr == expr) {
     return RC::SUCCESS;
@@ -235,7 +266,7 @@ RC ExpressionBinder::bind_comparison_expression(
   unique_ptr<Expression>        &left_expr  = comparison_expr->left();
   unique_ptr<Expression>        &right_expr = comparison_expr->right();
 
-  RC rc = bind_expression(left_expr, child_bound_expressions);
+  RC rc = bind_expression(left_expr, child_bound_expressions,db);
   if (rc != RC::SUCCESS) {
     return rc;
   }
@@ -251,7 +282,7 @@ RC ExpressionBinder::bind_comparison_expression(
   }
 
   child_bound_expressions.clear();
-  rc = bind_expression(right_expr, child_bound_expressions);
+  rc = bind_expression(right_expr, child_bound_expressions,db);
   if (rc != RC::SUCCESS) {
     return rc;
   }
@@ -267,6 +298,9 @@ RC ExpressionBinder::bind_comparison_expression(
   }
 
   bound_expressions.emplace_back(std::move(expr));
+  if(left_expr->value_type()==AttrType::DATES && right_expr->value_type()==AttrType::CHARS) {
+    return RC::INVALID_ARGUMENT;
+  }
   return RC::SUCCESS;
 }
 
@@ -335,6 +369,14 @@ RC ExpressionBinder::bind_arithmetic_expression(
   }
 
   child_bound_expressions.clear();
+
+  if(arithmetic_expr->right() == nullptr) {
+    // 如果是单目运算符
+    ASSERT(arithmetic_expr->arithmetic_type() == ArithmeticExpr::Type::NEGATIVE,
+           "invalid arithmetic expression type: %d", static_cast<int>(arithmetic_expr->arithmetic_type()));
+    bound_expressions.emplace_back(std::move(expr));
+    return RC::SUCCESS;
+  }
   rc = bind_expression(right_expr, child_bound_expressions);
   if (OB_FAIL(rc)) {
     return rc;
@@ -445,5 +487,64 @@ RC ExpressionBinder::bind_aggregate_expression(
   }
 
   bound_expressions.emplace_back(std::move(aggregate_expr));
+  return RC::SUCCESS;
+}
+
+RC ExpressionBinder::bind_subquery_expression(
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db)
+{
+  if (nullptr == expr) {
+    return RC::SUCCESS;
+  }
+  RC rc = RC::SUCCESS;
+  auto subquery_expr = static_cast<SubqueryExpr *>(expr.get());
+  if(subquery_expr->select_stmt()!=nullptr)
+  {
+    rc = RC::INVALID_ARGUMENT;
+    LOG_WARN("subquery already created stmt");
+  }
+
+  Stmt *stmt = nullptr;
+  rc = SelectStmt::create(db, subquery_expr->select_sql_node()->selection, stmt, context_);
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("failed to create subquery stmt. rc=%s", strrc(rc));
+    return rc;
+  }
+  subquery_expr->set_stmt(static_cast<SelectStmt*>(stmt));
+  bound_expressions.emplace_back(std::move(expr));
+  return rc;
+}
+
+RC ExpressionBinder::bind_value_list_expression(
+    unique_ptr<Expression> &value_list_expr, vector<unique_ptr<Expression>> &bound_expressions)
+{
+  if (nullptr == value_list_expr) {
+    return RC::SUCCESS;
+  }
+  bound_expressions.emplace_back(std::move(value_list_expr));
+  return RC::SUCCESS;
+}
+
+RC ExpressionBinder::bind_alias_expression(
+    unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions)
+{
+  auto ptr = static_cast<AliasExpr *>(alias_expr.get());
+  unique_ptr<Expression> &child_expr = ptr->child();
+  vector<unique_ptr<Expression>> child_bound_expressions;
+  RC rc = bind_expression(child_expr, child_bound_expressions);
+  if (rc != RC::SUCCESS) {
+    return rc;
+  }
+
+  if (child_bound_expressions.size() != 1) {
+    LOG_WARN("invalid children number of alias expression: %d", child_bound_expressions.size());
+    return RC::INVALID_ARGUMENT;
+  }
+
+  if (child_bound_expressions[0].get() != child_expr.get()) {
+    child_expr.reset(child_bound_expressions[0].release());
+  }
+
+  bound_expressions.emplace_back(std::move(alias_expr));
   return RC::SUCCESS;
 }

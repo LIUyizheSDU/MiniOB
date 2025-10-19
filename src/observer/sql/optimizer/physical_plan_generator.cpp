@@ -36,6 +36,8 @@ See the Mulan PSL v2 for more details. */
 #include "sql/operator/project_physical_operator.h"
 #include "sql/operator/project_vec_physical_operator.h"
 #include "sql/operator/table_get_logical_operator.h"
+#include "sql/operator/update_logical_operator.h"
+#include "sql/operator/update_physical_operator.h"
 #include "sql/operator/table_scan_physical_operator.h"
 #include "sql/operator/group_by_logical_operator.h"
 #include "sql/operator/group_by_physical_operator.h"
@@ -43,6 +45,9 @@ See the Mulan PSL v2 for more details. */
 #include "sql/operator/scalar_group_by_physical_operator.h"
 #include "sql/operator/table_scan_vec_physical_operator.h"
 #include "sql/optimizer/physical_plan_generator.h"
+#include "sql/operator/order_by_logical_operator.h"
+#include "sql/operator/order_by_physical_operator.h"
+#include "physical_plan_generator.h"
 
 using namespace std;
 
@@ -70,7 +75,9 @@ RC PhysicalPlanGenerator::create(LogicalOperator &logical_operator, unique_ptr<P
     case LogicalOperatorType::INSERT: {
       return create_plan(static_cast<InsertLogicalOperator &>(logical_operator), oper, session);
     } break;
-
+    case LogicalOperatorType::UPDATE: {
+      return create_plan(static_cast<UpdateLogicalOperator &>(logical_operator), oper, session);
+    } break;
     case LogicalOperatorType::DELETE: {
       return create_plan(static_cast<DeleteLogicalOperator &>(logical_operator), oper, session);
     } break;
@@ -85,6 +92,10 @@ RC PhysicalPlanGenerator::create(LogicalOperator &logical_operator, unique_ptr<P
 
     case LogicalOperatorType::GROUP_BY: {
       return create_plan(static_cast<GroupByLogicalOperator &>(logical_operator), oper, session);
+    } break;
+
+    case LogicalOperatorType::ORDER_BY: {
+      return create_plan(static_cast<OrderByLogicalOperator &>(logical_operator), oper, session);
     } break;
 
     default: {
@@ -158,7 +169,9 @@ RC PhysicalPlanGenerator::create_plan(TableGetLogicalOperator &table_get_oper, u
       if (field_expr == nullptr) {
         continue;
       }
-
+      if(value_expr->get_value().attr_type() == AttrType::NULLS) {
+        continue;
+      }
       const Field &field = field_expr->field();
       index              = table->find_index_by_field(field.field_name());
       if (nullptr != index) {
@@ -206,9 +219,72 @@ RC PhysicalPlanGenerator::create_plan(PredicateLogicalOperator &pred_oper, uniqu
     return rc;
   }
 
+  auto build_subquery_physical_oper = [&](unique_ptr<Expression> &expr) {
+      ASSERT(expr->type() == ExprType::COMPARISON,"child expr of conjunction should be comparison");
+        // 处理子查询表达式
+      auto& lptr = static_cast<ComparisonExpr*>(expr.get())->left();
+      if(lptr->type()==ExprType::SUBQUERY)
+      {
+        if(static_cast<SubqueryExpr *>(lptr.get())->physical_operator().get()==nullptr)
+        {
+          unique_ptr<PhysicalOperator> sub_physical_operator;
+          rc = create(*(static_cast<SubqueryExpr *>(lptr.get())->logical_operator().get()), sub_physical_operator, session);
+          if (rc != RC::SUCCESS) {
+            LOG_WARN("failed to create subquery physical plan. rc=%s", strrc(rc));
+            return rc;
+          }
+          static_cast<SubqueryExpr *>(lptr.get())->set_physical_oper(sub_physical_operator.release());
+        }
+      }
+      auto& rptr = static_cast<ComparisonExpr*>(expr.get())->right();
+      if(rptr->type()==ExprType::SUBQUERY)
+      {
+        if(static_cast<SubqueryExpr *>(rptr.get())->physical_operator().get()==nullptr)
+        {
+          unique_ptr<PhysicalOperator> sub_physical_operator;
+          rc = create(*(static_cast<SubqueryExpr *>(rptr.get())->logical_operator().get()), sub_physical_operator, session);
+          if (rc != RC::SUCCESS) {
+            LOG_WARN("failed to create subquery physical plan. rc=%s", strrc(rc));
+            return rc;
+          }
+          static_cast<SubqueryExpr *>(rptr.get())->set_physical_oper(sub_physical_operator.release());
+        }
+      }
+      return RC::SUCCESS;
+  };
+
   vector<unique_ptr<Expression>> &expressions = pred_oper.expressions();
   ASSERT(expressions.size() == 1, "predicate logical operator's children should be 1");
-
+  // ASSERT(expressions.front()->type() == ExprType::CONJUNCTION,
+  //        "predicate logical operator's child expression should be conjunction expression");
+  if(expressions.front()->type() == ExprType::CONJUNCTION)
+  {
+    vector<unique_ptr<Expression>> &child_expressions = static_cast<ConjunctionExpr*>(expressions[0].get())->children();
+    for(auto& expr : child_expressions) 
+    {
+        rc = build_subquery_physical_oper(expr);
+        if(rc!=RC::SUCCESS)
+        {
+          LOG_WARN("failed to build subquery physical operator. rc=%s", strrc(rc));
+          return rc;
+        }
+    }
+  }
+  else if(expressions.front()->type() == ExprType::COMPARISON)
+  {
+    rc = build_subquery_physical_oper(expressions.front());
+    if(rc!=RC::SUCCESS)
+    {
+      LOG_WARN("failed to build subquery physical operator. rc=%s", strrc(rc));
+      return rc;
+    }
+  }
+  else
+  {
+    LOG_WARN("predicate logical operator's child expression should be conjunction or comparison");
+    return RC::INVALID_ARGUMENT;
+  }
+  
   unique_ptr<Expression> expression = std::move(expressions.front());
   oper = unique_ptr<PhysicalOperator>(new PredicatePhysicalOperator(std::move(expression)));
   oper->add_child(std::move(child_phy_oper));
@@ -276,6 +352,44 @@ RC PhysicalPlanGenerator::create_plan(DeleteLogicalOperator &delete_oper, unique
   }
   return rc;
 }
+RC PhysicalPlanGenerator::create_plan(UpdateLogicalOperator &update_oper, unique_ptr<PhysicalOperator> &oper, Session* session)
+{
+  vector<unique_ptr<LogicalOperator>> &child_opers = update_oper.children();
+
+  unique_ptr<PhysicalOperator> child_physical_oper;
+
+  RC rc = RC::SUCCESS;
+  if (!child_opers.empty()) {
+    LogicalOperator *child_oper = child_opers.front().get();
+
+    rc = create(*child_oper, child_physical_oper, session);
+    if (OB_FAIL(rc)) {
+      LOG_WARN("failed to create update logical operator's child physical operator. rc=%s", strrc(rc));
+      return rc;
+    }
+  }
+
+  for(auto expr : update_oper.expressions()) {
+    if(expr->type() == ExprType::SUBQUERY) {
+      if(static_cast<SubqueryExpr *>(expr)->physical_operator().get() == nullptr) {
+        unique_ptr<PhysicalOperator> sub_physical_operator;
+        rc = create(*(static_cast<SubqueryExpr *>(expr)->logical_operator().get()), sub_physical_operator, session);
+        if (rc != RC::SUCCESS) {
+          LOG_WARN("failed to create subquery physical plan. rc=%s", strrc(rc));
+          return rc;
+        }
+        static_cast<SubqueryExpr *>(expr)->set_physical_oper(sub_physical_operator.release());
+      }
+    }
+  }
+
+  oper = unique_ptr<PhysicalOperator>(new UpdatePhysicalOperator(update_oper.table(), update_oper.expressions(), update_oper.attrs()));
+  if (child_physical_oper) {
+    oper->add_child(std::move(child_physical_oper));
+  }
+
+  return rc;
+}
 
 RC PhysicalPlanGenerator::create_plan(ExplainLogicalOperator &explain_oper, unique_ptr<PhysicalOperator> &oper, Session* session)
 {
@@ -340,6 +454,31 @@ RC PhysicalPlanGenerator::create_plan(CalcLogicalOperator &logical_oper, unique_
 
   CalcPhysicalOperator *calc_oper = new CalcPhysicalOperator(std::move(logical_oper.expressions()));
   oper.reset(calc_oper);
+  return rc;
+}
+
+RC PhysicalPlanGenerator::create_plan(OrderByLogicalOperator &logical_oper, unique_ptr<PhysicalOperator> &oper, Session* session)
+{
+  RC rc = RC::SUCCESS;
+  // oper = make_unique<OrderByPhysicalOperator>(std::move(logical_oper.order_by()));
+  vector<unique_ptr<LogicalOperator>>& children_opers = logical_oper.children();
+  if(children_opers.size()!=1)
+  {
+    LOG_WARN("order by operator should have 1 child");
+    return RC::INTERNAL;
+  }
+  unique_ptr<PhysicalOperator> child_physical_oper;
+  rc = create(*children_opers.front(), child_physical_oper, session);
+  if (OB_FAIL(rc)) {
+    LOG_WARN("failed to create child physical operator of order by operator. rc=%s", strrc(rc));
+    return rc;
+  }
+
+  OrderByPhysicalOperator *order_by_oper = new OrderByPhysicalOperator(std::move(logical_oper.order_by()));
+  oper.reset(order_by_oper);
+  // OrderByPhysicalOperator *order_by_oper = new OrderByPhysicalOperator(std::move(logical_oper.order_by_expressions()));
+  // oper.reset(order_by_oper);
+  oper->add_child(std::move(child_physical_oper));
   return rc;
 }
 

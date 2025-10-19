@@ -93,6 +93,22 @@ RC BufferedWriter::flush()
   return rc;
 }
 
+RC BufferedWriter::clear()
+{
+  RC rc = RC::SUCCESS;
+  while (OB_SUCC(rc) && buffer_.size() > 0) {
+    //rc = flush_internal(buffer_.size());
+    const char *buf       = nullptr;
+    int32_t     read_size = 0;
+    rc                    = buffer_.buffer(buf, read_size);
+    if (OB_FAIL(rc)) {
+      return rc;
+    }
+    buffer_.forward(read_size);
+  }
+  return rc;
+}
+
 RC BufferedWriter::flush_internal(int32_t size)
 {
   if (fd_ < 0) {

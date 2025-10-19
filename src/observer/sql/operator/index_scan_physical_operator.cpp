@@ -37,13 +37,17 @@ RC IndexScanPhysicalOperator::open(Trx *trx)
   if (nullptr == table_ || nullptr == index_) {
     return RC::INTERNAL;
   }
-
+/*TODO 加上vector values*/
+  vector<Value>left_values;
+  vector<Value>right_values;
+  left_values.push_back(left_value_);
+  right_values.push_back(right_value_);
   IndexScanner *index_scanner = index_->create_scanner(left_value_.data(),
       left_value_.length(),
       left_inclusive_,
       right_value_.data(),
       right_value_.length(),
-      right_inclusive_);
+      right_inclusive_,1,left_values,right_values);
   if (nullptr == index_scanner) {
     LOG_WARN("failed to create index scanner");
     return RC::INTERNAL;

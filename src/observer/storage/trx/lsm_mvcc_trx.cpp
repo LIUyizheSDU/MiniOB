@@ -27,17 +27,17 @@ LogReplayer *LsmMvccTrxKit::create_log_replayer(Db &, LogHandler &) { return new
 
 ////////////////////////////////////////////////////////////////////////////////
 
-RC LsmMvccTrx::insert_record(Table *table, Record &record)
+RC LsmMvccTrx::insert_record(Table *table, Record &record,vector<Value> &values)
 {
    return table->insert_record_with_trx(record, this);
 }
 
-RC LsmMvccTrx::delete_record(Table *table, Record &record)
+RC LsmMvccTrx::delete_record(Table *table, Record &record,vector<Value> &values)
 {
   return table->delete_record_with_trx(record, this);
 }
 
-RC LsmMvccTrx::update_record(Table *table, Record &old_record, Record &new_record)
+RC LsmMvccTrx::update_record(Table *table, Record &old_record, Record &new_record, vector<Value> &old_values, vector<Value> &new_values)
 {
   return table->update_record_with_trx(old_record, new_record, this);
 }

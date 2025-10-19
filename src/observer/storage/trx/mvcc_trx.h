@@ -71,9 +71,9 @@ public:
   MvccTrx(MvccTrxKit &trx_kit, LogHandler &log_handler, int32_t trx_id);  // used for recover
   virtual ~MvccTrx();
 
-  RC insert_record(Table *table, Record &record) override;
-  RC delete_record(Table *table, Record &record) override;
-  RC update_record(Table *table, Record &old_record, Record &new_record) override { return RC::UNIMPLEMENTED; };
+  RC insert_record(Table *table, Record &record, vector<Value> &values) override;
+  RC delete_record(Table *table, Record &record, vector<Value> &values) override;
+  RC update_record(Table *table, Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values) override ;
 
   /**
    * @brief 当访问到某条数据时，使用此函数来判断是否可见，或者是否有访问冲突

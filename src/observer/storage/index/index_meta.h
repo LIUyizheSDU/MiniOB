@@ -35,19 +35,29 @@ class IndexMeta
 public:
   IndexMeta() = default;
 
-  RC init(const char *name, const FieldMeta &field);
+  RC init(const char *name,const vector<const FieldMeta *> &fields, bool is_unique);
 
 public:
   const char *name() const;
-  const char *field() const;
-
+  const vector<string>& field_names() const;
+  const string all_field_names() const{
+    string all_fields;
+    for (const string &field : field_names()) {
+      if (!all_fields.empty()) {
+        all_fields += ",";
+      }
+      all_fields += field;
+    }
+    return all_fields;
+  }
   void desc(ostream &os) const;
-
+  bool is_unique() const { return is_unique_; }
 public:
   void      to_json(Json::Value &json_value) const;
   static RC from_json(const TableMeta &table, const Json::Value &json_value, IndexMeta &index);
 
 protected:
   string name_;   // index's name
-  string field_;  // field's name
+  vector<string> fields_;  // field's name
+  bool is_unique_;
 };

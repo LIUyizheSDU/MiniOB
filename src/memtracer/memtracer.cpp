@@ -160,4 +160,3 @@ void MemTracer::stat()
     std::this_thread::sleep_for(std::chrono::milliseconds(sleep_interval));
   }
 }
-}  // namespace memtracer

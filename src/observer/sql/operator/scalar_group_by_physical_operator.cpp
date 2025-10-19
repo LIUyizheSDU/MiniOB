@@ -86,6 +86,16 @@ RC ScalarGroupByPhysicalOperator::open(Trx *trx)
   if (group_value_) {
     rc = evaluate(*group_value_);
   }
+  else
+  {
+    AggregatorList aggregator_list;
+    create_aggregator_list(aggregator_list);
+    CompositeTuple composite_tuple;
+    group_value_ = make_unique<GroupValueType>(std::move(aggregator_list), std::move(composite_tuple));
+    //保持group_value的结构不变，因此evalueate 2次
+    rc = evaluate(*group_value_);
+    rc = evaluate(*group_value_);
+  }
 
   emitted_ = false;
   return rc;

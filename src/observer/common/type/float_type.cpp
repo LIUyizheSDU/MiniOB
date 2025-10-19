@@ -15,38 +15,62 @@ See the Mulan PSL v2 for more details. */
 #include "common/value.h"
 #include "common/lang/limits.h"
 #include "common/value.h"
-
+#include <cmath>
 int FloatType::compare(const Value &left, const Value &right) const
 {
-  ASSERT(left.attr_type() == AttrType::FLOATS, "left type is not integer");
-  ASSERT(right.attr_type() == AttrType::INTS || right.attr_type() == AttrType::FLOATS, "right type is not numeric");
+  ASSERT(left.attr_type() == AttrType::FLOATS, "left type is not float");
+ // ASSERT(right.attr_type() == AttrType::INTS || right.attr_type() == AttrType::FLOATS, "right type is not numeric");
+  if (right.attr_type() == AttrType::NULLS) {
+    return left.attr_type() == AttrType::NULLS ? 0 : 1; // NULL < any non-NULL
+  }
   float left_val  = left.get_float();
   float right_val = right.get_float();
   return common::compare_float((void *)&left_val, (void *)&right_val);
+
 }
 
 RC FloatType::add(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_float(left.get_float() + right.get_float());
   return RC::SUCCESS;
 }
 RC FloatType::subtract(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_float(left.get_float() - right.get_float());
   return RC::SUCCESS;
 }
 RC FloatType::multiply(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_float(left.get_float() * right.get_float());
   return RC::SUCCESS;
 }
 
 RC FloatType::divide(const Value &left, const Value &right, Value &result) const
 {
+  if(right.attr_type() == AttrType::NULLS || left.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   if (right.get_float() > -EPSILON && right.get_float() < EPSILON) {
     // NOTE:
     // 设置为浮点数最大值是不正确的。通常的做法是设置为NULL，但是当前的miniob没有NULL概念，所以这里设置为浮点数最大值。
-    result.set_float(numeric_limits<float>::max());
+    result.set_null();
   } else {
     result.set_float(left.get_float() / right.get_float());
   }
@@ -55,6 +79,11 @@ RC FloatType::divide(const Value &left, const Value &right, Value &result) const
 
 RC FloatType::negative(const Value &val, Value &result) const
 {
+  if(val.attr_type() == AttrType::NULLS)
+  {
+    result.set_null();
+    return RC::SUCCESS;
+  }
   result.set_float(-val.get_float());
   return RC::SUCCESS;
 }
@@ -82,4 +111,39 @@ RC FloatType::to_string(const Value &val, string &result) const
   ss << common::double_to_str(val.value_.float_value_);
   result = ss.str();
   return RC::SUCCESS;
+}
+
+RC FloatType::MaxValue(Value &result) const
+{
+  // 设置 result 为一个非常大的浮点数值，例如 3.402823466e+38
+  result.set_float(numeric_limits<float>::max());
+  result.set_type(AttrType::FLOATS);
+  return RC::SUCCESS;
+}
+RC FloatType::MinValue(Value &result) const
+{
+  // 设置 result 为一个非常小的浮点数值，例如 -3.402823466e+38
+  result.set_float(numeric_limits<float>::lowest());
+  result.set_type(AttrType::FLOATS);
+  return RC::SUCCESS;
+}
+
+RC FloatType::cast_to(const Value &value, AttrType to_type, Value &result) const
+{
+  if (to_type == AttrType::FLOATS) {
+    result.set_float(value.get_float());
+    return RC::SUCCESS;
+  } else if (to_type == AttrType::INTS) {
+    result.set_int((int)round(value.get_float()));
+    return RC::SUCCESS;
+  } else if (to_type == AttrType::CHARS) {
+    string str_value;
+    RC rc = to_string(value, str_value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    result.set_string(str_value.c_str(), static_cast<int>(str_value.length()));
+    return RC::SUCCESS;
+  }
+  return RC::UNSUPPORTED;
 }

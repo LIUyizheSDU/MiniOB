@@ -17,7 +17,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/field/field.h"
 #include "storage/trx/mvcc_trx_log.h"
 #include "common/lang/algorithm.h"
-
+#include "storage/index/index.h"
 MvccTrxKit::~MvccTrxKit()
 {
   vector<Trx *> tmp_trxes;
@@ -33,8 +33,8 @@ RC MvccTrxKit::init()
   // 事务使用一些特殊的字段，放到每行记录中，表示行记录的可见性。
   fields_ = vector<FieldMeta>{
       // field_id in trx fields is invisible.
-      FieldMeta("__trx_xid_begin", AttrType::INTS, 0 /*attr_offset*/, 4 /*attr_len*/, false /*visible*/, -1/*field_id*/),
-      FieldMeta("__trx_xid_end", AttrType::INTS, 0 /*attr_offset*/, 4 /*attr_len*/, false /*visible*/, -2/*field_id*/)};
+      FieldMeta("__trx_xid_begin", AttrType::INTS, 0 /*attr_offset*/, 4 /*attr_len*/, false /*visible*/, -1/*field_id*/,false/*nullable*/),
+      FieldMeta("__trx_xid_end", AttrType::INTS, 0 /*attr_offset*/, 4 /*attr_len*/, false /*visible*/, -2/*field_id*/,false/*nullable*/)};
 
   LOG_INFO("init mvcc trx kit done.");
   return RC::SUCCESS;
@@ -111,7 +111,7 @@ MvccTrx::MvccTrx(MvccTrxKit &kit, LogHandler &log_handler, int32_t trx_id)
 
 MvccTrx::~MvccTrx() {}
 
-RC MvccTrx::insert_record(Table *table, Record &record)
+RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
 {
   Field begin_field;
   Field end_field;
@@ -120,7 +120,7 @@ RC MvccTrx::insert_record(Table *table, Record &record)
   begin_field.set_int(record, -trx_id_);
   end_field.set_int(record, trx_kit_.max_trx_id());
 
-  RC rc = table->insert_record(record);
+  RC rc = table->insert_record(record, values);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record into table. rc=%s", strrc(rc));
     return rc;
@@ -134,7 +134,7 @@ RC MvccTrx::insert_record(Table *table, Record &record)
   return rc;
 }
 
-RC MvccTrx::delete_record(Table *table, Record &record)
+RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
 {
   Field begin_field;
   Field end_field;
@@ -168,8 +168,44 @@ RC MvccTrx::delete_record(Table *table, Record &record)
       trx_id_, table->table_id(), record.rid().to_string().c_str(), record.len(), strrc(rc));
 
   operations_.push_back(Operation(Operation::Type::DELETE, table, record.rid()));
+  for(Index* idx: table->engine()->get_indexes())
+  {
+    rc = idx->delete_entry(record.data(),&record.rid(), values);
+    if(OB_FAIL(rc)) {
+      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+    }
+  }
 
   return RC::SUCCESS;
+}
+
+RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
+                                      vector<Value> &left_values, vector<Value> &right_values)
+{
+  RC rc=RC::SUCCESS;
+  rc = table->record2values(new_record, right_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+    return rc;
+  }
+  rc = table->record2values(old_record, left_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+    return rc;
+  }
+
+  rc = delete_record(table, old_record, left_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to delete record. rc=%s", strrc(rc));
+    return rc;
+  }
+  rc = insert_record(table, new_record, right_values);
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to insert record. rc=%s", strrc(rc));
+   // ASSERT(RC::SUCCESS== insert_record(table,old_record, left_values),"fail here");
+    return rc;
+  }
+  return rc;
 }
 
 RC MvccTrx::visit_record(Table *table, Record &record, ReadWriteMode mode)
@@ -362,7 +398,8 @@ RC MvccTrx::rollback()
             return rc;
           }
         }
-        rc = table->delete_record(record);
+        vector<Value> values;
+        rc = table->delete_record(record, values);
         ASSERT(rc == RC::SUCCESS, "failed to delete record while rollback. rid=%s, rc=%s",
                rid.to_string().c_str(), strrc(rc));
       } break;

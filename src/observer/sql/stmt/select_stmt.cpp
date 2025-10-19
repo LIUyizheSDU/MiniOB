@@ -18,7 +18,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/stmt/filter_stmt.h"
 #include "storage/db/db.h"
 #include "storage/table/table.h"
-#include "sql/parser/expression_binder.h"
+
 
 using namespace std;
 using namespace common;
@@ -29,22 +29,27 @@ SelectStmt::~SelectStmt()
     delete filter_stmt_;
     filter_stmt_ = nullptr;
   }
+  if(nullptr != having_filter_) {
+    delete having_filter_;
+    having_filter_ = nullptr;
+  }
 }
 
-RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
+RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderContext binder_context)
 {
   if (nullptr == db) {
     LOG_WARN("invalid argument. db is null");
     return RC::INVALID_ARGUMENT;
   }
 
-  BinderContext binder_context;
+  BinderContext tmp_binder_context;
 
   // collect tables in `from` statement
   vector<Table *>                tables;
   unordered_map<string, Table *> table_map;
   for (size_t i = 0; i < select_sql.relations.size(); i++) {
-    const char *table_name = select_sql.relations[i].c_str();
+    const char *table_name = select_sql.relations[i].table_name_.c_str();
+    const char *alias_name = select_sql.relations[i].alias_name_.c_str();
     if (nullptr == table_name) {
       LOG_WARN("invalid argument. relation name is null. index=%d", i);
       return RC::INVALID_ARGUMENT;
@@ -56,14 +61,23 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
       return RC::SCHEMA_TABLE_NOT_EXIST;
     }
 
+    tmp_binder_context.add_table(table);
     binder_context.add_table(table);
+    if(*alias_name) {
+      if(tmp_binder_context.count_alias(alias_name)) {
+        LOG_WARN("alias name already exists: %s", alias_name);
+        return RC::SCHEMA_TABLE_NOT_EXIST;
+      }
+      tmp_binder_context.add_alias(alias_name, table_name);
+      binder_context.add_alias(alias_name, table_name);
+    }
     tables.push_back(table);
     table_map.insert({table_name, table});
   }
 
   // collect query fields in `select` statement
   vector<unique_ptr<Expression>> bound_expressions;
-  ExpressionBinder expression_binder(binder_context);
+  ExpressionBinder expression_binder(tmp_binder_context);
   
   for (unique_ptr<Expression> &expression : select_sql.expressions) {
     RC rc = expression_binder.bind_expression(expression, bound_expressions);
@@ -82,6 +96,18 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
     }
   }
 
+  vector<pair<unique_ptr<Expression>, bool>> order_by_expressions;
+  vector<unique_ptr<Expression>> order_by_expressions_tmp;
+  for (auto &[expression, is_asc] : select_sql.order_by) {
+    RC rc = expression_binder.bind_expression(expression, order_by_expressions_tmp);
+    if (OB_FAIL(rc)) {
+      LOG_INFO("bind expression failed. rc=%s", strrc(rc));
+      return rc;
+    }
+    order_by_expressions.emplace_back(make_pair(std::move(order_by_expressions_tmp.back()), is_asc));
+  }
+  
+
   Table *default_table = nullptr;
   if (tables.size() == 1) {
     default_table = tables[0];
@@ -92,12 +118,32 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
   RC          rc          = FilterStmt::create(db,
       default_table,
       &table_map,
-      select_sql.conditions.data(),
-      static_cast<int>(select_sql.conditions.size()),
-      filter_stmt);
+      select_sql.conditions.conditions.data(),
+      static_cast<int>(select_sql.conditions.conditions.size()),
+      filter_stmt,
+      binder_context,
+      select_sql.conditions.logic_op
+    );
   if (rc != RC::SUCCESS) {
     LOG_WARN("cannot construct filter stmt");
     return rc;
+  }
+
+  FilterStmt *having_stmt = nullptr;
+  if(!select_sql.having.empty()) {
+    rc = FilterStmt::create(db,
+      default_table,
+      &table_map,
+      select_sql.having.data(),
+      static_cast<int>(select_sql.having.size()),
+      having_stmt,
+      tmp_binder_context,
+      LogicOp::AND_  // having clause is always AND
+    );
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("cannot construct having stmt");
+      return rc;
+    }
   }
 
   // everything alright
@@ -107,6 +153,8 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt)
   select_stmt->query_expressions_.swap(bound_expressions);
   select_stmt->filter_stmt_ = filter_stmt;
   select_stmt->group_by_.swap(group_by_expressions);
+  select_stmt->having_filter_ = having_stmt;
+  select_stmt->order_by_.swap(order_by_expressions);
   stmt                      = select_stmt;
   return RC::SUCCESS;
 }

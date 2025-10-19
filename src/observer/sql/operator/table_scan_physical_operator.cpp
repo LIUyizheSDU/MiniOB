@@ -85,7 +85,21 @@ RC TableScanPhysicalOperator::filter(RowTuple &tuple, bool &result)
   RC    rc = RC::SUCCESS;
   Value value;
   for (unique_ptr<Expression> &expr : predicates_) {
-    rc = expr->get_value(tuple, value);
+    Tuple* final_tuple = &tuple;
+    Tuple* joined_tuple = nullptr;
+    if(outer_tuple_) {
+      final_tuple = new JoinedTuple();
+      joined_tuple = final_tuple;
+      static_cast<JoinedTuple *>(final_tuple)->set_right(&tuple);
+      static_cast<JoinedTuple *>(final_tuple)->set_left(const_cast<Tuple *>(outer_tuple_));
+    }
+    rc = expr->get_value(*final_tuple, value);
+
+    if(joined_tuple)
+    {
+      delete joined_tuple;
+      joined_tuple=nullptr;
+    }
     if (rc != RC::SUCCESS) {
       return rc;
     }

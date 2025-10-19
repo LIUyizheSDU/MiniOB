@@ -51,7 +51,8 @@ RC DescTableExecutor::execute(SQLStageEvent *sql_event)
 
     auto             oper       = new StringListPhysicalOperator;
     const TableMeta &table_meta = table->table_meta();
-    for (int i = table_meta.sys_field_num(); i < table_meta.field_num(); i++) {
+    // -1 is for the null map field
+    for (int i = table_meta.sys_field_num(); i < table_meta.field_num()-1; i++) {
       const FieldMeta *field_meta = table_meta.field(i);
       oper->append({field_meta->name(), attr_type_to_string(field_meta->type()), to_string(field_meta->len())});
     }

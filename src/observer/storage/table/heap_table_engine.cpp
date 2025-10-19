@@ -14,6 +14,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/index/bplus_tree_index.h"
 #include "storage/common/meta_util.h"
 #include "storage/db/db.h"
+#include "heap_table_engine.h"
 
 
 HeapTableEngine::~HeapTableEngine()
@@ -36,8 +37,13 @@ HeapTableEngine::~HeapTableEngine()
 
   LOG_INFO("Table has been closed: %s", table_meta_->name());
 }
-RC HeapTableEngine::insert_record(Record &record)
+RC HeapTableEngine::insert_record(Record &record, vector<Value> &values)
 {
+  for(int i=0;i<values.size();i++) {
+    if(values[i].length()>65535) {
+      return RC::INVALID_ARGUMENT;
+    }
+  }
   RC rc = RC::SUCCESS;
   rc    = record_handler_->insert_record(record.data(), table_meta_->record_size(), &record.rid());
   if (rc != RC::SUCCESS) {
@@ -45,12 +51,16 @@ RC HeapTableEngine::insert_record(Record &record)
     return rc;
   }
 
-  rc = insert_entry_of_indexes(record.data(), record.rid());
+  rc = insert_entry_of_indexes(record.data(), record.rid(), values);  // 插入索引数据
+  RC rc2;
   if (rc != RC::SUCCESS) {  // 可能出现了键值重复
-    RC rc2 = delete_entry_of_indexes(record.data(), record.rid(), false /*error_on_not_exists*/);
-    if (rc2 != RC::SUCCESS) {
-      LOG_ERROR("Failed to rollback index data when insert index entries failed. table name=%s, rc=%d:%s",
-                table_meta_->name(), rc2, strrc(rc2));
+    if(rc!=RC::UNIQUE_KEY_VIOLATION)
+    {
+      rc2 = delete_entry_of_indexes(record.data(), record.rid(),values, false /*error_on_not_exists*/);
+      if (rc2 != RC::SUCCESS) {
+        LOG_ERROR("Failed to rollback index data when insert index entries failed. table name=%s, rc=%d:%s",
+                  table_meta_->name(), rc2, strrc(rc2));
+      }
     }
     rc2 = record_handler_->delete_record(&record.rid());
     if (rc2 != RC::SUCCESS) {
@@ -77,12 +87,13 @@ RC HeapTableEngine::get_record(const RID &rid, Record &record)
   return rc;
 }
 
-RC HeapTableEngine::delete_record(const Record &record)
+RC HeapTableEngine::delete_record(const Record &record, vector<Value> &values)
 {
   RC rc = RC::SUCCESS;
+  record_to_values(record, values);
   for (Index *index : indexes_) {
-    rc = index->delete_entry(record.data(), &record.rid());
-    ASSERT(RC::SUCCESS == rc, 
+    rc = index->delete_entry(record.data(), &record.rid(), values);
+    ASSERT(RC::SUCCESS == rc,
            "failed to delete entry from index. table name=%s, index name=%s, rid=%s, rc=%s",
            table_meta_->name(), index->index_meta().name(), record.rid().to_string().c_str(), strrc(rc));
   }
@@ -90,6 +101,23 @@ RC HeapTableEngine::delete_record(const Record &record)
   return rc;
 }
 
+RC HeapTableEngine::update_record(const Record &old_record, Record &new_record, vector<Value> &old_values, vector<Value> &new_values) {
+    RC rc = RC::SUCCESS;
+    //delete 会调用record_to_values(old_record, old_values);
+    //record_to_values(old_record, old_values);
+    record_to_values(new_record, new_values);
+    rc = HeapTableEngine::delete_record(old_record, old_values);
+    if (rc != RC::SUCCESS) {
+        LOG_ERROR("Failed to delete old record. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+        return rc;
+    }
+    rc = HeapTableEngine::insert_record(new_record, new_values);
+    if (rc != RC::SUCCESS) {
+        LOG_ERROR("Failed to insert new record. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+        return rc;
+    }
+    return rc;
+ }
 RC HeapTableEngine::get_record_scanner(RecordScanner *&scanner, Trx *trx, ReadWriteMode mode)
 {
   scanner = new HeapRecordScanner(table_, *data_buffer_pool_, trx, db_->log_handler(), mode, nullptr);
@@ -109,19 +137,43 @@ RC HeapTableEngine::get_chunk_scanner(ChunkFileScanner &scanner, Trx *trx, ReadW
   return rc;
 }
 
-RC HeapTableEngine::create_index(Trx *trx, const FieldMeta *field_meta, const char *index_name)
+RC HeapTableEngine::record_to_values(const Record &record, vector<Value> &values)
 {
-  if (common::is_blank(index_name) || nullptr == field_meta) {
+  values.clear();
+  const vector<FieldMeta> *all_fields = table_meta_->field_metas();
+  
+  for (int i = table_meta_->sys_field_num(); i < all_fields->size(); ++i) {
+    const FieldMeta &field_meta = all_fields->at(i);
+    Value value;
+    value.set_type(field_meta.type());
+    value.set_data(record.data() + field_meta.offset(), field_meta.len());
+    values.push_back(value);
+  }
+  NullMap null_map(values.back().get_int());
+  values.pop_back();  // Remove the null bitmap from the values
+  for (int i = 0; i < all_fields->size() - 1; ++i) {
+    if (null_map.is_null(i)) {
+      Value null_value;
+      null_value.set_null();
+      values[i] = null_value;  // Set the value to NULL if it is marked as NULL in the bitmap
+    }
+  }
+  return RC::SUCCESS;
+}
+
+RC HeapTableEngine::create_index(Trx *trx,const vector<const FieldMeta *> &field_metas, const char *index_name, bool is_unique)
+{
+  if (common::is_blank(index_name) || field_metas.empty()) {
     LOG_INFO("Invalid input arguments, table name is %s, index_name is blank or attribute_name is blank", table_meta_->name());
     return RC::INVALID_ARGUMENT;
   }
 
   IndexMeta new_index_meta;
 
-  RC rc = new_index_meta.init(index_name, *field_meta);
+  RC rc = new_index_meta.init(index_name, field_metas, is_unique);
   if (rc != RC::SUCCESS) {
-    LOG_INFO("Failed to init IndexMeta in table:%s, index_name:%s, field_name:%s", 
-             table_meta_->name(), index_name, field_meta->name());
+    LOG_INFO("Failed to init IndexMeta in table:%s, index_name:%s, field_name:%s",
+             table_meta_->name(), index_name, field_metas[0]->name());
     return rc;
   }
 
@@ -129,7 +181,7 @@ RC HeapTableEngine::create_index(Trx *trx, const FieldMeta *field_meta, const ch
   BplusTreeIndex *index      = new BplusTreeIndex();
   string          index_file = table_index_file(db_->path().c_str(), table_meta_->name(), index_name);
 
-  rc = index->create(table_, index_file.c_str(), new_index_meta, *field_meta);
+  rc = index->create(table_, index_file.c_str(), new_index_meta, field_metas);
   if (rc != RC::SUCCESS) {
     delete index;
     LOG_ERROR("Failed to create bplus tree index. file name=%s, rc=%d:%s", index_file.c_str(), rc, strrc(rc));
@@ -147,7 +199,10 @@ RC HeapTableEngine::create_index(Trx *trx, const FieldMeta *field_meta, const ch
 
   Record record;
   while (OB_SUCC(rc = scanner->next(record))) {
-    rc = index->insert_entry(record.data(), &record.rid());
+
+    vector<Value> values;
+    record_to_values(record, values);
+    rc = index->insert_entry(record.data(), &record.rid(), values);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to insert record into index while creating index. table=%s, index=%s, rc=%s",
                table_meta_->name(), index_name, strrc(rc));
@@ -208,11 +263,11 @@ RC HeapTableEngine::create_index(Trx *trx, const FieldMeta *field_meta, const ch
   return rc;
 }
 
-RC HeapTableEngine::insert_entry_of_indexes(const char *record, const RID &rid)
+RC HeapTableEngine::insert_entry_of_indexes(const char *record, const RID &rid,vector<Value> &values)
 {
   RC rc = RC::SUCCESS;
   for (Index *index : indexes_) {
-    rc = index->insert_entry(record, &rid);
+    rc = index->insert_entry(record, &rid, values);
     if (rc != RC::SUCCESS) {
       break;
     }
@@ -220,11 +275,11 @@ RC HeapTableEngine::insert_entry_of_indexes(const char *record, const RID &rid)
   return rc;
 }
 
-RC HeapTableEngine::delete_entry_of_indexes(const char *record, const RID &rid, bool error_on_not_exists)
+RC HeapTableEngine::delete_entry_of_indexes(const char *record, const RID &rid, vector<Value> &values, bool error_on_not_exists)
 {
   RC rc = RC::SUCCESS;
   for (Index *index : indexes_) {
-    rc = index->delete_entry(record, &rid);
+    rc = index->delete_entry(record, &rid, values);
     if (rc != RC::SUCCESS) {
       if (rc != RC::RECORD_INVALID_KEY || !error_on_not_exists) {
         break;
@@ -303,10 +358,22 @@ RC HeapTableEngine::open()
   const int index_num = table_meta_->index_num();
   for (int i = 0; i < index_num; i++) {
     const IndexMeta *index_meta = table_meta_->index(i);
-    const FieldMeta *field_meta = table_meta_->field(index_meta->field());
-    if (field_meta == nullptr) {
-      LOG_ERROR("Found invalid index meta info which has a non-exists field. table=%s, index=%s, field=%s",
-                table_meta_->name(), index_meta->name(), index_meta->field());
+    //const FieldMeta *field_meta = table_meta_->field(index_meta->field());
+    vector<const FieldMeta *> field_metas;
+    for (const string &field_name : index_meta->field_names()) {
+      const FieldMeta *field_meta = table_meta_->field(field_name.c_str());
+      if (field_meta == nullptr) {
+        LOG_ERROR("Found invalid index meta info which has a non-exists field. table=%s, index=%s, field=%s",
+                  table_meta_->name(), index_meta->name(), field_name.c_str());
+        // skip cleanup
+        //  do all cleanup action in destructive Table function
+        return RC::INTERNAL;
+      }
+      field_metas.push_back(field_meta);
+    }
+    if (field_metas.empty()) {
+      LOG_ERROR("field_metas is empty, table=%s, index=%s",
+                table_meta_->name(), index_meta->name());
       // skip cleanup
       //  do all cleanup action in destructive Table function
       return RC::INTERNAL;
@@ -315,7 +382,7 @@ RC HeapTableEngine::open()
     BplusTreeIndex *index      = new BplusTreeIndex();
     string          index_file = table_index_file(db_->path().c_str(), table_meta_->name(), index_meta->name());
 
-    rc = index->open(table_, index_file.c_str(), *index_meta, *field_meta);
+    rc = index->open(table_, index_file.c_str(), *index_meta, field_metas);
     if (rc != RC::SUCCESS) {
       delete index;
       LOG_ERROR("Failed to open index. table=%s, index=%s, file=%s, rc=%s",

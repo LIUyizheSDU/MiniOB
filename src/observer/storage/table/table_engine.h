@@ -27,7 +27,6 @@ class IndexScanner;
 class RecordDeleter;
 class Trx;
 class Db;
-
 /**
  * @brief table engine
  */
@@ -37,14 +36,15 @@ public:
   TableEngine(TableMeta *table_meta) : table_meta_(table_meta) {}
   virtual ~TableEngine() = default;
 
-  virtual RC insert_record(Record &record)                                                        = 0;
-  virtual RC delete_record(const Record &record)                                                  = 0;
+  virtual RC insert_record(Record &record,vector<Value>& values)                                                        = 0;
+  virtual RC delete_record(const Record &record,vector<Value>& values)                                                  = 0;
+  virtual RC update_record(const Record &old_record,  Record &new_record,vector<Value>& old_values,vector<Value>&new_values)                        = 0;
   virtual RC insert_record_with_trx(Record &record, Trx *trx)                                     = 0;
   virtual RC delete_record_with_trx(const Record &record, Trx *trx)                               = 0;
   virtual RC update_record_with_trx(const Record &old_record, const Record &new_record, Trx *trx) = 0;
   virtual RC get_record(const RID &rid, Record &record)                                           = 0;
 
-  virtual RC     create_index(Trx *trx, const FieldMeta *field_meta, const char *index_name) = 0;
+  virtual RC     create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, const char *index_name, bool is_unique) = 0;
   virtual RC     get_record_scanner(RecordScanner *&scanner, Trx *trx, ReadWriteMode mode)   = 0;
   virtual RC     get_chunk_scanner(ChunkFileScanner &scanner, Trx *trx, ReadWriteMode mode)  = 0;
   virtual RC     visit_record(const RID &rid, function<bool(Record &)> visitor)              = 0;
@@ -52,6 +52,8 @@ public:
   virtual Index *find_index(const char *index_name) const                                    = 0;
   virtual Index *find_index_by_field(const char *field_name) const                           = 0;
   virtual RC     open()                                                                      = 0;
+  virtual RC record_to_values(const Record &record, vector<Value> &values)            = 0;    
+  virtual vector<Index *> get_indexes() const = 0;
   // TODO: remove this function
   virtual RC init() = 0;
 

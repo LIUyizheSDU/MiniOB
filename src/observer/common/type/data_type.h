@@ -47,6 +47,15 @@ public:
    */
   virtual int compare(const Value &left, const Value &right) const { return INT32_MAX; }
 
+
+  /**
+   * @brief 获取当前类型的最大值
+   * @param result 用于保存最大值
+   * @return RC::SUCCESS 表示成功，其他表示失败
+   */
+  virtual RC MaxValue(Value &result) const { return RC::UNSUPPORTED; }
+  virtual RC MinValue(Value &result) const { return RC::UNSUPPORTED; }
+
   /**
    * @brief 计算 left + right，并将结果保存到 result 中
    */

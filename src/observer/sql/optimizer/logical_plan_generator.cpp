@@ -20,13 +20,14 @@ See the Mulan PSL v2 for more details. */
 #include "sql/operator/delete_logical_operator.h"
 #include "sql/operator/explain_logical_operator.h"
 #include "sql/operator/insert_logical_operator.h"
+#include "sql/operator/update_logical_operator.h"
 #include "sql/operator/join_logical_operator.h"
 #include "sql/operator/logical_operator.h"
 #include "sql/operator/predicate_logical_operator.h"
 #include "sql/operator/project_logical_operator.h"
 #include "sql/operator/table_get_logical_operator.h"
 #include "sql/operator/group_by_logical_operator.h"
-
+#include "sql/operator/order_by_logical_operator.h"
 #include "sql/stmt/calc_stmt.h"
 #include "sql/stmt/delete_stmt.h"
 #include "sql/stmt/explain_stmt.h"
@@ -34,8 +35,11 @@ See the Mulan PSL v2 for more details. */
 #include "sql/stmt/insert_stmt.h"
 #include "sql/stmt/select_stmt.h"
 #include "sql/stmt/stmt.h"
+#include "sql/stmt/update_stmt.h"
+
 
 #include "sql/expr/expression_iterator.h"
+#include "logical_plan_generator.h"
 
 using namespace std;
 using namespace common;
@@ -61,7 +65,10 @@ RC LogicalPlanGenerator::create(Stmt *stmt, unique_ptr<LogicalOperator> &logical
 
       rc = create_plan(insert_stmt, logical_operator);
     } break;
-
+    case StmtType::UPDATE: {
+      UpdateStmt* update_stmt = static_cast<UpdateStmt *>(stmt);
+      rc = create_plan(update_stmt, logical_operator);
+    } break;
     case StmtType::DELETE: {
       DeleteStmt *delete_stmt = static_cast<DeleteStmt *>(stmt);
 
@@ -122,7 +129,7 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
 
     last_oper = &predicate_oper;
   }
-
+ 
   unique_ptr<LogicalOperator> group_by_oper;
   rc = create_group_by_plan(select_stmt, group_by_oper);
   if (OB_FAIL(rc)) {
@@ -138,6 +145,35 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
     last_oper = &group_by_oper;
   }
 
+  unique_ptr<LogicalOperator> having_oper=nullptr;
+  if(select_stmt->having_filter()) {
+    if(group_by_oper.get() == nullptr) {
+      LOG_WARN("group by operator is null, but having filter exists");
+      return RC::INVALID_ARGUMENT;
+    }
+    RC rc = create_plan(select_stmt->having_filter(), having_oper);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to create having logical plan. rc=%s", strrc(rc));
+      return rc;
+    }
+    // having_oper->add_child(std::move(group_by_oper));
+    if(having_oper) {
+      if (*last_oper) {
+        having_oper->add_child(std::move(*last_oper));
+      }
+      last_oper = &having_oper;
+    }
+  }
+  unique_ptr<LogicalOperator> order_by_oper = nullptr;
+  if(select_stmt->order_by().size())
+  {
+    order_by_oper = make_unique<OrderByLogicalOperator>(select_stmt->order_by());
+    if (*last_oper) {
+      order_by_oper->add_child(std::move(*last_oper));
+    }
+    last_oper = &order_by_oper;
+  }
+
   auto project_oper = make_unique<ProjectLogicalOperator>(std::move(select_stmt->query_expressions()));
   if (*last_oper) {
     project_oper->add_child(std::move(*last_oper));
@@ -151,66 +187,63 @@ RC LogicalPlanGenerator::create_plan(FilterStmt *filter_stmt, unique_ptr<Logical
 {
   RC                                  rc = RC::SUCCESS;
   vector<unique_ptr<Expression>> cmp_exprs;
-  const vector<FilterUnit *>    &filter_units = filter_stmt->filter_units();
-  for (const FilterUnit *filter_unit : filter_units) {
-    const FilterObj &filter_obj_left  = filter_unit->left();
-    const FilterObj &filter_obj_right = filter_unit->right();
+  int len = filter_stmt->filter_unit_count();
 
-    unique_ptr<Expression> left(filter_obj_left.is_attr
-                                    ? static_cast<Expression *>(new FieldExpr(filter_obj_left.field))
-                                    : static_cast<Expression *>(new ValueExpr(filter_obj_left.value)));
-
-    unique_ptr<Expression> right(filter_obj_right.is_attr
-                                     ? static_cast<Expression *>(new FieldExpr(filter_obj_right.field))
-                                     : static_cast<Expression *>(new ValueExpr(filter_obj_right.value)));
-
-    if (left->value_type() != right->value_type()) {
-      auto left_to_right_cost = implicit_cast_cost(left->value_type(), right->value_type());
-      auto right_to_left_cost = implicit_cast_cost(right->value_type(), left->value_type());
-      if (left_to_right_cost <= right_to_left_cost && left_to_right_cost != INT32_MAX) {
-        ExprType left_type = left->type();
-        auto cast_expr = make_unique<CastExpr>(std::move(left), right->value_type());
-        if (left_type == ExprType::VALUE) {
-          Value left_val;
-          if (OB_FAIL(rc = cast_expr->try_get_value(left_val)))
-          {
-            LOG_WARN("failed to get value from left child", strrc(rc));
-            return rc;
-          }
-          left = make_unique<ValueExpr>(left_val);
-        } else {
-          left = std::move(cast_expr);
-        }
-      } else if (right_to_left_cost < left_to_right_cost && right_to_left_cost != INT32_MAX) {
-        ExprType right_type = right->type();
-        auto cast_expr = make_unique<CastExpr>(std::move(right), left->value_type());
-        if (right_type == ExprType::VALUE) {
-          Value right_val;
-          if (OB_FAIL(rc = cast_expr->try_get_value(right_val)))
-          {
-            LOG_WARN("failed to get value from right child", strrc(rc));
-            return rc;
-          }
-          right = make_unique<ValueExpr>(right_val);
-        } else {
-          right = std::move(cast_expr);
-        }
-
-      } else {
-        rc = RC::UNSUPPORTED;
-        LOG_WARN("unsupported cast from %s to %s", attr_type_to_string(left->value_type()), attr_type_to_string(right->value_type()));
-        return rc;
-      }
+  for (int i = 0; i < len; i++) {
+    unique_ptr<Expression> filter_unit = filter_stmt->filter_unit(i);
+    if (filter_unit == nullptr) {
+      continue;
     }
 
-    ComparisonExpr *cmp_expr = new ComparisonExpr(filter_unit->comp(), std::move(left), std::move(right));
-    cmp_exprs.emplace_back(cmp_expr);
+    //ComparisonExpr *cmp_expr = dynamic_cast<ComparisonExpr *>(filter_unit);
+    if (filter_unit->type() == ExprType::COMPARISON) {
+      auto ptr = static_cast<ComparisonExpr *>(filter_unit.get());
+      auto& lptr = ptr->left();
+      if(lptr->type()==ExprType::SUBQUERY)
+      {
+        unique_ptr<LogicalOperator> sub_logical_operator;
+        rc = create_plan(static_cast<SubqueryExpr*>(lptr.get())->select_stmt().get(),sub_logical_operator);
+        if(rc != RC::SUCCESS)
+        {
+          LOG_WARN("failed to create subquery logical plan. rc=%s", strrc(rc));
+          return rc;
+        }
+        static_cast<SubqueryExpr*>(lptr.get())->set_logical_oper(sub_logical_operator.release());
+      }
+      auto& rptr = ptr->right();
+      if(rptr->type()==ExprType::SUBQUERY)
+      {
+        unique_ptr<LogicalOperator> sub_logical_operator;
+        rc = create_plan(static_cast<SubqueryExpr*>(rptr.get())->select_stmt().get(),sub_logical_operator);
+        if(rc != RC::SUCCESS)
+        {
+          LOG_WARN("failed to create subquery logical plan. rc=%s", strrc(rc));
+          return rc;
+        }
+        static_cast<SubqueryExpr*>(rptr.get())->set_logical_oper(sub_logical_operator.release());
+      }
+      cmp_exprs.emplace_back(std::move(filter_unit));
+
+    }
+    else {
+      // 如果不是比较表达式
+      return RC::INVALID_ARGUMENT;
+    }
   }
 
   unique_ptr<PredicateLogicalOperator> predicate_oper;
   if (!cmp_exprs.empty()) {
-    unique_ptr<ConjunctionExpr> conjunction_expr(new ConjunctionExpr(ConjunctionExpr::Type::AND, cmp_exprs));
-    predicate_oper = unique_ptr<PredicateLogicalOperator>(new PredicateLogicalOperator(std::move(conjunction_expr)));
+    if(filter_stmt->logic_op()==LogicOp::AND_)
+    {
+      unique_ptr<ConjunctionExpr> conjunction_expr(new ConjunctionExpr(ConjunctionExpr::Type::AND, cmp_exprs));
+      predicate_oper = unique_ptr<PredicateLogicalOperator>(new PredicateLogicalOperator(std::move(conjunction_expr)));
+    }
+    else 
+    {
+      unique_ptr<ConjunctionExpr> conjunction_expr(new ConjunctionExpr(ConjunctionExpr::Type::OR, cmp_exprs));
+      predicate_oper = unique_ptr<PredicateLogicalOperator>(new PredicateLogicalOperator(std::move(conjunction_expr)));
+    }
+    
   }
 
   logical_operator = std::move(predicate_oper);
@@ -233,6 +266,48 @@ RC LogicalPlanGenerator::create_plan(InsertStmt *insert_stmt, unique_ptr<Logical
   InsertLogicalOperator *insert_operator = new InsertLogicalOperator(table, values);
   logical_operator.reset(insert_operator);
   return RC::SUCCESS;
+}
+RC LogicalPlanGenerator::create_plan(UpdateStmt *update_stmt, unique_ptr<LogicalOperator> &logical_operator)
+{
+  RC rc = RC::SUCCESS;
+  Table *table = update_stmt->table();
+  //vector<Value> values(update_stmt->values(), update_stmt->values() + update_stmt->value_amount());
+  vector<string> attrs = update_stmt->attrs();
+  FilterStmt *filter_stmt = update_stmt->filter_stmt();
+  
+  unique_ptr<TableGetLogicalOperator> table_get_oper(new TableGetLogicalOperator(table, ReadWriteMode::READ_WRITE));
+  unique_ptr<LogicalOperator> predicate_oper;
+  rc = create_plan(filter_stmt, predicate_oper);
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("failed to create predicate logical plan. rc=%s", strrc(rc));
+    return rc;
+  }
+
+  for(auto expr : update_stmt->expressions())
+  {
+    if(expr->type()!=ExprType::SUBQUERY)
+      continue;
+    auto ptr = static_cast<SubqueryExpr *>(expr);
+    unique_ptr<LogicalOperator> expr_oper;
+    rc = create_plan(ptr->select_stmt().get(), expr_oper);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to create logical plan for expression. rc=%s", strrc(rc));
+      return rc;
+    }
+    ptr->set_logical_oper(expr_oper.release());
+  }
+
+  unique_ptr<UpdateLogicalOperator> update_oper(new UpdateLogicalOperator(table, update_stmt->expressions(), attrs));
+
+  if (predicate_oper) {
+    predicate_oper->add_child(std::move(table_get_oper));
+    update_oper->add_child(std::move(predicate_oper));
+  } else {
+    update_oper->add_child(std::move(table_get_oper));
+  }
+
+  logical_operator = std::move(update_oper);
+  return rc;
 }
 
 RC LogicalPlanGenerator::create_plan(DeleteStmt *delete_stmt, unique_ptr<LogicalOperator> &logical_operator)
@@ -277,7 +352,11 @@ RC LogicalPlanGenerator::create_plan(ExplainStmt *explain_stmt, unique_ptr<Logic
   logical_operator->add_child(std::move(child_oper));
   return rc;
 }
+/*
+此处还要添加having语句的实现
+把having 的filter stmt变成predicate oper 直接加在顶上即可
 
+*/
 RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_ptr<LogicalOperator> &logical_operator)
 {
   vector<unique_ptr<Expression>> &group_by_expressions = select_stmt->group_by();
@@ -337,6 +416,12 @@ RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_pt
   for (unique_ptr<Expression> &expression : query_expressions) {
     collector(expression);
   }
+  // having中的聚合函数也要collect
+  if (select_stmt->having_filter()) {
+    for (unique_ptr<Expression> &expression : *(select_stmt->having_filter()->filter_units())) {
+      collector(expression);
+    }
+  }
 
   if (group_by_expressions.empty() && aggregate_expressions.empty()) {
     // 既没有group by也没有聚合函数，不需要group by
@@ -352,6 +437,21 @@ RC LogicalPlanGenerator::create_group_by_plan(SelectStmt *select_stmt, unique_pt
 
   auto group_by_oper = make_unique<GroupByLogicalOperator>(std::move(group_by_expressions),
                                                            std::move(aggregate_expressions));
+  // unique_ptr<LogicalOperator> having_oper=nullptr;
+  // if(select_stmt->having_filter()) {
+  //   RC rc = create_plan(select_stmt->having_filter(), having_oper);
+  //   if (rc != RC::SUCCESS) {
+  //     LOG_WARN("failed to create having logical plan. rc=%s", strrc(rc));
+  //     return rc;
+  //   }
+  //   having_oper->add_child(std::move(group_by_oper));
+  // }
+  // if(having_oper) {
+  //   logical_operator = std::move(having_oper);
+  // }
+  // else {
+  //   logical_operator = std::move(group_by_oper);
+  // }
   logical_operator = std::move(group_by_oper);
   return RC::SUCCESS;
 }

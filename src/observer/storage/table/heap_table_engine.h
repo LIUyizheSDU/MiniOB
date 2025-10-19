@@ -26,8 +26,9 @@ public:
   HeapTableEngine(TableMeta *table_meta, Db *db, Table *table) : TableEngine(table_meta), db_(db), table_(table) {}
   ~HeapTableEngine() override;
 
-  RC insert_record(Record &record) override;
-  RC delete_record(const Record &record) override;
+  RC insert_record(Record &record, vector<Value> &values) override;
+  RC delete_record(const Record &record, vector<Value> &values) override;
+  RC update_record(const Record &old_record,  Record &new_record, vector<Value> &old_values, vector<Value> &new_values) override;
   RC insert_record_with_trx(Record &record, Trx *trx) override { return RC::UNSUPPORTED; }
   RC delete_record_with_trx(const Record &record, Trx *trx) override { return RC::UNSUPPORTED; }
   RC update_record_with_trx(const Record &old_record, const Record &new_record, Trx *trx) override
@@ -36,7 +37,7 @@ public:
   }
   RC get_record(const RID &rid, Record &record) override;
 
-  RC create_index(Trx *trx, const FieldMeta *field_meta, const char *index_name) override;
+  RC create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, const char *index_name,bool is_unique) override;
   RC get_record_scanner(RecordScanner *&scanner, Trx *trx, ReadWriteMode mode) override;
   RC get_chunk_scanner(ChunkFileScanner &scanner, Trx *trx, ReadWriteMode mode) override;
   RC visit_record(const RID &rid, function<bool(Record &)> visitor) override;
@@ -47,10 +48,12 @@ public:
   RC     open() override;
   // init_record_handler
   RC init() override;
-
+  RC record_to_values(const Record &record, vector<Value> &values) override;
+  vector<Index *> get_indexes() const override { return indexes_; }
 private:
-  RC insert_entry_of_indexes(const char *record, const RID &rid);
-  RC delete_entry_of_indexes(const char *record, const RID &rid, bool error_on_not_exists);
+  RC insert_entry_of_indexes(const char *record, const RID &rid, vector<Value> &values);
+  RC delete_entry_of_indexes(const char *record, const RID &rid, vector<Value> &values, bool error_on_not_exists);
+  
 
 private:
   DiskBufferPool    *data_buffer_pool_ = nullptr;  /// 数据文件关联的buffer pool

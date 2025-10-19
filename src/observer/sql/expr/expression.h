@@ -47,6 +47,10 @@ enum class ExprType
   CONJUNCTION,  ///< 多个表达式使用同一种关系(AND或OR)来联结
   ARITHMETIC,   ///< 算术运算
   AGGREGATION,  ///< 聚合运算
+  SUBQUERY,
+  VALUE_LIST,
+  ALIAS,
+
 };
 
 /**
@@ -148,7 +152,7 @@ public:
   StarExpr(const char *table_name) : table_name_(table_name) {}
   virtual ~StarExpr() = default;
 
-  unique_ptr<Expression> copy() const override { return make_unique<StarExpr>(table_name_.c_str()); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<StarExpr>(table_name_.c_str());ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::STAR; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
@@ -170,7 +174,7 @@ public:
 
   virtual ~UnboundFieldExpr() = default;
 
-  unique_ptr<Expression> copy() const override { return make_unique<UnboundFieldExpr>(table_name_, field_name_); }
+  unique_ptr<Expression> copy() const override { auto ptr =  make_unique<UnboundFieldExpr>(table_name_, field_name_); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::UNBOUND_FIELD; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
@@ -200,7 +204,7 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { return make_unique<FieldExpr>(field_); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<FieldExpr>(field_); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::FIELD; }
   AttrType value_type() const override { return field_.attr_type(); }
@@ -235,7 +239,7 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { return make_unique<ValueExpr>(value_); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<ValueExpr>(value_); ptr->set_name(name()); return ptr; }
 
   RC get_value(const Tuple &tuple, Value &value) const override;
   RC get_column(Chunk &chunk, Column &column) override;
@@ -266,7 +270,7 @@ public:
   CastExpr(unique_ptr<Expression> child, AttrType cast_type);
   virtual ~CastExpr();
 
-  unique_ptr<Expression> copy() const override { return make_unique<CastExpr>(child_->copy(), cast_type_); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<CastExpr>(child_->copy(), cast_type_); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::CAST; }
 
@@ -303,7 +307,9 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    return make_unique<ComparisonExpr>(comp_, left_->copy(), right_->copy());
+    auto ptr = make_unique<ComparisonExpr>(comp_, left_->copy(), right_->copy());
+    ptr->set_name(name());
+    return ptr;
   }
 
   /**
@@ -361,7 +367,9 @@ public:
     for (auto &child : children_) {
       children.emplace_back(child->copy());
     }
-    return make_unique<ConjunctionExpr>(conjunction_type_, children);
+    auto ptr = make_unique<ConjunctionExpr>(conjunction_type_, children);
+    ptr->set_name(name());
+    return ptr;
   }
 
   ExprType type() const override { return ExprType::CONJUNCTION; }
@@ -401,9 +409,13 @@ public:
   unique_ptr<Expression> copy() const override
   {
     if (right_) {
-      return make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), right_->copy());
+      auto ptr = make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), right_->copy());
+      ptr->set_name(name());
+      return ptr;
     } else {
-      return make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), nullptr);
+      auto ptr = make_unique<ArithmeticExpr>(arithmetic_type_, left_->copy(), nullptr);
+      ptr->set_name(name());
+      return ptr;
     }
   }
 
@@ -455,7 +467,9 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    return make_unique<UnboundAggregateExpr>(aggregate_name_.c_str(), child_->copy());
+    auto ptr = make_unique<UnboundAggregateExpr>(aggregate_name_.c_str(), child_->copy());
+    ptr->set_name(name());
+    return ptr;
   }
 
   const char *aggregate_name() const { return aggregate_name_.c_str(); }
@@ -489,7 +503,7 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { return make_unique<AggregateExpr>(aggregate_type_, child_->copy()); }
+  unique_ptr<Expression> copy() const override { auto ptr = make_unique<AggregateExpr>(aggregate_type_, child_->copy()); ptr->set_name(name()); return ptr; }
 
   ExprType type() const override { return ExprType::AGGREGATION; }
 
@@ -514,4 +528,104 @@ public:
 private:
   Type                   aggregate_type_;
   unique_ptr<Expression> child_;
+};
+
+
+
+class PhysicalOperator;
+class LogicalOperator;
+class SelectStmt;
+class SelectSqlNode;
+class ParsedSqlNode;
+class Trx;
+class SubqueryExpr : public Expression
+{
+  public:
+  SubqueryExpr(ParsedSqlNode *select_sql_node)
+      : select_sql_node_(select_sql_node) {}
+
+  ~SubqueryExpr() override;
+
+  ExprType type() const override { return ExprType::SUBQUERY; }
+
+  ParsedSqlNode* select_sql_node() const { return select_sql_node_; }
+  shared_ptr<SelectStmt> select_stmt() const { return select_stmt_; }
+  shared_ptr<LogicalOperator> logical_operator() const { return logical_operator_; }
+  shared_ptr<PhysicalOperator> physical_operator() const { return physical_operator_; }
+
+  void close();
+  void set_trx(Trx* trx) { this->trx_ = trx; }
+
+  AttrType value_type() const override; 
+
+  unique_ptr<Expression> copy() const override;
+
+  void set_stmt(SelectStmt* stmt); 
+  
+  void set_logical_oper(LogicalOperator* logical_oper);
+  void set_physical_oper(PhysicalOperator* physical_oper);
+
+  RC get_value(const Tuple &tuple, Value &value) const override;
+  RC try_get_value(Value &value) const override;
+
+  private:
+  mutable ParsedSqlNode* select_sql_node_ = nullptr;  ///< 子查询的SQL语句
+  shared_ptr<SelectStmt> select_stmt_ = nullptr;  ///< 子查询的SELECT语句
+  shared_ptr<LogicalOperator> logical_operator_ = nullptr;  ///< 子查询的逻辑算子
+  shared_ptr<PhysicalOperator> physical_operator_ = nullptr;  ///< 子查询的物理算子
+  mutable bool is_open = false;
+  mutable Trx* trx_ = nullptr;
+
+};
+
+class ValueListExpr:public Expression
+{
+  public:
+  ValueListExpr() = default;
+  ValueListExpr(const vector<Value> &values) : values_(values) {}
+  void swap(vector<Value> &other) {
+    values_.swap(other);
+  }
+  ExprType type() const override { return ExprType::VALUE_LIST; }
+  vector<Value> &values() { return values_; }
+  AttrType value_type() const override { if(values_.empty()) return AttrType::UNDEFINED; else return values_[0].attr_type(); }
+  RC get_value(const Tuple &tuple, Value &value) const override{ if(current_get_idx_ < values_.size()) { value = values_[current_get_idx_++]; return RC::SUCCESS; }current_get_idx_ = 0; return RC::RECORD_EOF; }
+  RC try_get_value(Value &value) const override{ if(current_get_idx_ < values_.size()) { value = values_[current_get_idx_++]; return RC::SUCCESS; }current_get_idx_=0; return RC::RECORD_EOF; }
+  void close() const {current_get_idx_ = 0;}
+  unique_ptr<Expression> copy() const override {auto ptr =  make_unique<ValueListExpr>(values_); ptr->set_name(name()); return ptr; }
+
+  private:
+  vector<Value> values_;
+  mutable int current_get_idx_ = 0;
+};
+
+class AliasExpr: public Expression
+{
+  public:
+    AliasExpr(const string &alias_name, unique_ptr<Expression> child)
+        : alias_name_(alias_name), child_(std::move(child)) {}
+
+    ExprType type() const override { return ExprType::ALIAS; }
+
+    const char *name() const override { return alias_name_.c_str(); }
+
+    AttrType value_type() const override { return child_->value_type(); }
+
+    RC get_value(const Tuple &tuple, Value &value) const override { return child_->get_value(tuple, value); }
+
+    RC try_get_value(Value &value) const override { return child_->try_get_value(value); }
+
+    int value_length() const override { return child_->value_length(); }
+
+    unique_ptr<Expression> &child()  { return child_; }
+
+    unique_ptr<Expression> copy() const override {
+        auto ptr = make_unique<AliasExpr>(alias_name_, child_->copy());
+        ptr->set_name(name());
+        return ptr;
+    }
+
+  private:
+    string alias_name_;
+    unique_ptr<Expression> child_;
 };

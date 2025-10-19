@@ -26,6 +26,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/stmt/stmt.h"
 #include "sql/optimizer/cascade/optimizer.h"
 #include "sql/optimizer/optimizer_utils.h"
+#include "sql/stmt/create_table_stmt.h"
 
 using namespace std;
 using namespace common;
@@ -126,6 +127,31 @@ RC OptimizeStage::create_logical_plan(SQLStageEvent *sql_event, unique_ptr<Logic
   Stmt *stmt = sql_event->stmt();
   if (nullptr == stmt) {
     return RC::UNIMPLEMENTED;
+  }
+  
+  if(stmt->type()==StmtType::CREATE_TABLE)
+  {
+    CreateTableStmt* create_table_stmt = dynamic_cast<CreateTableStmt*>(stmt);
+    if(create_table_stmt->select_stmt()!=nullptr)
+    {
+      Stmt* select_stmt = create_table_stmt->select_stmt();
+      unique_ptr<LogicalOperator> select_logical_operator;
+      RC rc = logical_plan_generator_.create(select_stmt, select_logical_operator);
+      if(rc != RC::SUCCESS) {
+        LOG_WARN("failed to create logical plan for select statement in create table as select. rc=%s", strrc(rc));
+        return rc;
+      }
+      unique_ptr<PhysicalOperator> select_physical_operator;
+      rc = physical_plan_generator_.create(*select_logical_operator, select_physical_operator, sql_event->session_event()->session());
+      if(rc != RC::SUCCESS) {
+        LOG_WARN("failed to create physical plan for select statement in create table as select. rc=%s", strrc(rc));
+        return rc;
+      }
+      create_table_stmt->select_physical_operator() = std::move(select_physical_operator);
+      // 这里不需要再生成逻辑计划了，直接返回
+      return RC::UNIMPLEMENTED;
+    }
+    
   }
 
   return logical_plan_generator_.create(stmt, logical_operator);

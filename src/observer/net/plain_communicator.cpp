@@ -37,7 +37,7 @@ RC PlainCommunicator::read_event(SessionEvent *&event)
   int data_len = 0;
   int read_len = 0;
 
-  const int    max_packet_size = 8192;
+  const int    max_packet_size = 1<<18;
   vector<char> buf(max_packet_size);
 
   // 持续接收消息，直到遇到'\0'。将'\0'遇到的后续数据直接丢弃没有处理，因为目前仅支持一收一发的模式
@@ -102,7 +102,8 @@ RC PlainCommunicator::write_state(SessionEvent *event, bool &need_disconnect)
     const char *result = RC::SUCCESS == sql_result->return_code() ? "SUCCESS" : "FAILURE";
     snprintf(buf, buf_size, "%s\n", result);
   } else {
-    snprintf(buf, buf_size, "%s > %s\n", strrc(sql_result->return_code()), state_string.c_str());
+    const char *result = RC::SUCCESS == sql_result->return_code() ? "SUCCESS" : "FAILURE";
+    snprintf(buf, buf_size, "%s > %s\n%s\n", strrc(sql_result->return_code()), state_string.c_str(), result);
   }
 
   RC rc = writer_->writen(buf, strlen(buf));
@@ -160,6 +161,19 @@ RC PlainCommunicator::write_debug(SessionEvent *request, bool &need_disconnect)
 RC PlainCommunicator::write_result(SessionEvent *event, bool &need_disconnect)
 {
   RC rc = write_result_internal(event, need_disconnect);
+  if(rc==RC::SUBQUERY_INVALID_ROW_NUM || rc==RC::MULTI_COLUMN_SUBQUERY) {
+
+    writer_->clear();
+    event->sql_result()->set_return_code(rc);
+    rc = write_state(event, need_disconnect);
+    if(rc != RC::SUCCESS) {
+      LOG_WARN("failed to write state to client. rc=%s", strrc(rc));
+      need_disconnect = true;
+      return rc;
+    } 
+    need_disconnect = false;
+    event->sql_result()->close();
+  }
   if (!need_disconnect) {
     RC rc1 = write_debug(event, need_disconnect);
     if (OB_FAIL(rc1)) {
@@ -245,7 +259,10 @@ RC PlainCommunicator::write_result_internal(SessionEvent *event, bool &need_disc
   }
 
   if (OB_FAIL(rc)) {
+    if(rc==RC::SUBQUERY_INVALID_ROW_NUM || rc==RC::MULTI_COLUMN_SUBQUERY) {
+      need_disconnect=false;
     return rc;
+    }
   }
 
   if (cell_num == 0) {
@@ -274,7 +291,7 @@ RC PlainCommunicator::write_tuple_result(SqlResult *sql_result)
 {
   RC rc = RC::SUCCESS;
   Tuple *tuple = nullptr;
-  while (RC::SUCCESS == (rc = sql_result->next_tuple(tuple))) {
+    while (RC::SUCCESS == (rc = sql_result->next_tuple(tuple))) {
     assert(tuple != nullptr);
 
     int cell_num = tuple->cell_num();
