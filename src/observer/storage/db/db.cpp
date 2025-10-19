@@ -36,6 +36,9 @@ Db::~Db()
   for (auto &iter : opened_tables_) {
     delete iter.second;
   }
+  // for (auto &iter : opened_views_) {
+  //   delete iter.second;
+  // }
 
   if (log_handler_) {
     // 停止日志并等待写入完成
@@ -140,6 +143,12 @@ RC Db::init(const char *name, const char *dbpath, const char *trx_kit_name, cons
     LOG_WARN("failed to init dblwr buffer. rc = %s", strrc(rc));
     return rc;
   }
+
+  // rc = open_all_views();
+  // if(OB_FAIL(rc)) {
+  //   LOG_WARN("failed to open all views. dbpath=%s, rc=%s", dbpath, strrc(rc));
+  //   return rc;
+  // }
 
   // 尝试恢复数据库，重做redo日志
   rc = recover();
