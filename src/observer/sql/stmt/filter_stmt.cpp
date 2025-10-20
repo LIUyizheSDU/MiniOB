@@ -18,6 +18,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/sys/rc.h"
 #include "storage/db/db.h"
 #include "storage/table/table.h"
+extern bool has_type(Expression* expr,ExprType type);
 //#include "sql/parser/expression_binder.h"
 //#include "sql/expr/expression.h"
 // FilterStmt::~FilterStmt()
@@ -29,7 +30,7 @@ See the Mulan PSL v2 for more details. */
 //}
 // TODO: add expr
 RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table *> *tables,
-    const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt, BinderContext binder_context,LogicOp logicop)
+    const ConditionSqlNode *conditions, int condition_num, FilterStmt *&stmt, BinderContext binder_context,LogicOp logicop,bool is_having)
 {
   RC rc = RC::SUCCESS;
   stmt  = nullptr;
@@ -54,6 +55,11 @@ RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table 
     if(!binder_context.query_tables().empty()) {
       // 使用 ExpressionBinder 绑定表达式
       unique_ptr<Expression> expr(conditions[i].expr);
+      if (has_type(expr.get(), ExprType::UNBOUND_AGGREGATION) && !is_having) {
+        LOG_WARN("cannot use aggregation expression in where clause. condition index=%d", i);
+        delete tmp_stmt;
+        return RC::INVALID_ARGUMENT;
+      }
       rc = binder->bind_expression(expr, tmp_stmt->filter_units_,db);
       if (rc != RC::SUCCESS) {
         LOG_WARN("failed to bind expression. condition index=%d", i);
@@ -67,6 +73,11 @@ RC FilterStmt::create(Db *db, Table *default_table, unordered_map<string, Table 
       context.add_table(default_table);
       ExpressionBinder expr_binder(context);
       unique_ptr<Expression> expr(conditions[i].expr);
+      if (has_type(expr.get(), ExprType::UNBOUND_AGGREGATION) && !is_having) {
+        LOG_WARN("cannot use aggregation expression in where clause. condition index=%d", i);
+        delete tmp_stmt;
+        return RC::INVALID_ARGUMENT;
+      }
       rc = expr_binder.bind_expression(expr, tmp_stmt->filter_units_,db);
       if (rc != RC::SUCCESS) {
         LOG_WARN("failed to bind expression. condition index=%d", i);

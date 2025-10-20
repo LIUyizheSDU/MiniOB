@@ -282,6 +282,8 @@ public:
 
   unique_ptr<Expression> &child() { return child_; }
 
+  Expression *child_ptr() const { return child_.get(); }
+
 private:
   RC cast(const Value &value, Value &cast_value) const;
 
@@ -320,6 +322,8 @@ public:
 
   unique_ptr<Expression> &left() { return left_; }
   unique_ptr<Expression> &right() { return right_; }
+  Expression *          left_ptr() const { return left_.get(); }
+  Expression *          right_ptr() const { return right_.get(); }
 
   /**
    * 尝试在没有tuple的情况下获取当前表达式的值
@@ -441,6 +445,8 @@ public:
 
   unique_ptr<Expression> &left() { return left_; }
   unique_ptr<Expression> &right() { return right_; }
+  Expression *          left_ptr() const { return left_.get(); }
+  Expression *          right_ptr() const { return (right_ ? right_.get() : nullptr); }
 
 private:
   RC calc_value(const Value &left_value, const Value &right_value, Value &value) const;

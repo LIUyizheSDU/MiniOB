@@ -138,7 +138,8 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
       static_cast<int>(select_sql.having.size()),
       having_stmt,
       tmp_binder_context,
-      LogicOp::AND_  // having clause is always AND
+      LogicOp::AND_ ,
+      true // having clause is always AND
     );
     if (rc != RC::SUCCESS) {
       LOG_WARN("cannot construct having stmt");

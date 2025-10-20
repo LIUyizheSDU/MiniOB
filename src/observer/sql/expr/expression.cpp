@@ -74,6 +74,25 @@ bool is_like(const string& a, const string& b) {
 }
 
 
+bool has_type(Expression* expr,ExprType type) {
+  if (expr == nullptr) {
+    return false;
+  }
+  if (expr->type() == type) {
+    return true;
+  }
+  else if (expr->type() == ExprType::COMPARISON) {
+    auto comp_expr = static_cast<ComparisonExpr*>(expr);
+    return has_type(comp_expr->left_ptr(), type) || has_type(comp_expr->right_ptr(), type);
+  } else if (expr->type() == ExprType::CAST) {
+    auto cast_expr = static_cast<CastExpr*>(expr);
+    return has_type(cast_expr->child_ptr(), type);
+  } else if (expr->type() == ExprType::ARITHMETIC) {
+    auto arith_expr = static_cast<ArithmeticExpr*>(expr);
+    return has_type(arith_expr->left_ptr(), type) || has_type(arith_expr->right_ptr(), type);
+  } 
+  return false;
+}
 
 RC FieldExpr::get_value(const Tuple &tuple, Value &value) const
 {
@@ -177,6 +196,9 @@ ComparisonExpr::ComparisonExpr(CompOp comp, unique_ptr<Expression> left, unique_
   //   left_ = std::move((std::move(left_)));
   // }
 }
+
+// Expression *ComparisonExpr::left_ptr() const { return left_.get(); }
+// Expression *ComparisonExpr::right_ptr() const { return right_.get(); }
 
 ComparisonExpr::~ComparisonExpr() {}
 
