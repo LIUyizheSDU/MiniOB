@@ -50,6 +50,7 @@ enum class ExprType
   SUBQUERY,
   VALUE_LIST,
   ALIAS,
+  NULLPTR
 
 };
 
@@ -282,6 +283,8 @@ public:
 
   unique_ptr<Expression> &child() { return child_; }
 
+  Expression *child_ptr() const { return child_.get(); }
+
 private:
   RC cast(const Value &value, Value &cast_value) const;
 
@@ -289,6 +292,31 @@ private:
   unique_ptr<Expression> child_;      ///< 从这个表达式转换
   AttrType               cast_type_;  ///< 想要转换成这个类型
 };
+
+
+class NullExpr : public Expression
+{
+public:
+  NullExpr() = default;
+  virtual ~NullExpr() = default;
+
+  ExprType type() const override { return ExprType::NULLPTR; }
+  AttrType value_type() const override { return AttrType::INTS; }
+  int      value_length() const override { return 0; }
+
+  unique_ptr<Expression> copy() const override { return make_unique<NullExpr>(*this); }
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    return RC::INVALID_ARGUMENT;
+  }
+  RC try_get_value(Value &value) const override
+  {
+    return RC::INVALID_ARGUMENT;
+  }
+
+private:
+};
+
 
 /**
  * @brief 比较表达式
@@ -307,7 +335,7 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    auto ptr = make_unique<ComparisonExpr>(comp_, left_->copy(), right_->copy());
+    auto ptr = make_unique<ComparisonExpr>(comp_, left_?left_->copy():nullptr, right_?right_->copy():nullptr);
     ptr->set_name(name());
     return ptr;
   }
@@ -320,6 +348,8 @@ public:
 
   unique_ptr<Expression> &left() { return left_; }
   unique_ptr<Expression> &right() { return right_; }
+  Expression *          left_ptr() const { return left_.get(); }
+  Expression *          right_ptr() const { return right_.get(); }
 
   /**
    * 尝试在没有tuple的情况下获取当前表达式的值
@@ -441,6 +471,8 @@ public:
 
   unique_ptr<Expression> &left() { return left_; }
   unique_ptr<Expression> &right() { return right_; }
+  Expression *          left_ptr() const { return left_.get(); }
+  Expression *          right_ptr() const { return (right_ ? right_.get() : nullptr); }
 
 private:
   RC calc_value(const Value &left_value, const Value &right_value, Value &value) const;

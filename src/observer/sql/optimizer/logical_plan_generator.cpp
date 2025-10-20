@@ -199,7 +199,7 @@ RC LogicalPlanGenerator::create_plan(FilterStmt *filter_stmt, unique_ptr<Logical
     if (filter_unit->type() == ExprType::COMPARISON) {
       auto ptr = static_cast<ComparisonExpr *>(filter_unit.get());
       auto& lptr = ptr->left();
-      if(lptr->type()==ExprType::SUBQUERY)
+      if(lptr && lptr->type()==ExprType::SUBQUERY)
       {
         unique_ptr<LogicalOperator> sub_logical_operator;
         rc = create_plan(static_cast<SubqueryExpr*>(lptr.get())->select_stmt().get(),sub_logical_operator);
@@ -211,7 +211,7 @@ RC LogicalPlanGenerator::create_plan(FilterStmt *filter_stmt, unique_ptr<Logical
         static_cast<SubqueryExpr*>(lptr.get())->set_logical_oper(sub_logical_operator.release());
       }
       auto& rptr = ptr->right();
-      if(rptr->type()==ExprType::SUBQUERY)
+      if(rptr && rptr->type()==ExprType::SUBQUERY)
       {
         unique_ptr<LogicalOperator> sub_logical_operator;
         rc = create_plan(static_cast<SubqueryExpr*>(rptr.get())->select_stmt().get(),sub_logical_operator);

@@ -101,7 +101,10 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
     } break;
     case ExprType::ALIAS: {
       return bind_alias_expression(expr, bound_expressions);
-    }
+    } 
+    case ExprType::NULLPTR: {
+      return RC::SUCCESS;
+    } break;
     default: {
       LOG_WARN("unknown expression type: %d", static_cast<int>(expr->type()));
       return RC::INTERNAL;
@@ -271,17 +274,18 @@ RC ExpressionBinder::bind_comparison_expression(
     return rc;
   }
 
-  if (child_bound_expressions.size() != 1) {
+  if (child_bound_expressions.size() != 1 && comparison_expr->comp()!= CompOp::EXISTS_OP && comparison_expr->comp()!= CompOp::NOT_EXISTS_OP) {
     LOG_WARN("invalid left children number of comparison expression: %d", child_bound_expressions.size());
     return RC::INVALID_ARGUMENT;
+  } else if(child_bound_expressions.size() == 1){
+    unique_ptr<Expression> &left = child_bound_expressions[0];
+    if (left.get() != left_expr.get()) {
+      left_expr.reset(left.release());
+    }
+    child_bound_expressions.clear();
   }
 
-  unique_ptr<Expression> &left = child_bound_expressions[0];
-  if (left.get() != left_expr.get()) {
-    left_expr.reset(left.release());
-  }
 
-  child_bound_expressions.clear();
   rc = bind_expression(right_expr, child_bound_expressions,db);
   if (rc != RC::SUCCESS) {
     return rc;
@@ -298,7 +302,7 @@ RC ExpressionBinder::bind_comparison_expression(
   }
 
   bound_expressions.emplace_back(std::move(expr));
-  if(left_expr->value_type()==AttrType::DATES && right_expr->value_type()==AttrType::CHARS) {
+  if(left_expr && left_expr->value_type()==AttrType::DATES && right_expr && right_expr->value_type()==AttrType::CHARS) {
     return RC::INVALID_ARGUMENT;
   }
   return RC::SUCCESS;
