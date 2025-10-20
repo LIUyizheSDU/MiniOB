@@ -426,7 +426,7 @@ create_table_stmt:    /*create table 语句的语法解析树*/
         delete $10;
       }
     }
-    |
+    
     |CREATE TABLE ID LBRACE attr_def attr_def_list primary_key RBRACE storage_format AS select_stmt
     {
       $$ = new ParsedSqlNode(SCF_CREATE_TABLE);
@@ -658,7 +658,59 @@ update_stmt:      /*  update 语句的语法解析树*/
     }
     ;
 select_stmt:        /*  select 语句的语法解析树*/
-    SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list
+        SELECT expression_list FROM alias_rel_list join_list COMMA alias_rel_list where group_by having_list order_by_list
+    {
+      $$ = new ParsedSqlNode(SCF_SELECT);
+      if ($2 != nullptr) {
+        $$->selection.expressions.swap(*$2);
+        delete $2;
+      }
+
+      if ($4 != nullptr) {
+        $$->selection.relations.swap(*$4);
+        delete $4;
+      }
+
+      if ($8 != nullptr) {
+        $$->selection.conditions = *$8;
+        delete $8;
+      }
+      else 
+      {
+        $$->selection.conditions.logic_op=LogicOp::AND_;
+      }
+
+      if ($9 != nullptr) {
+        $$->selection.group_by.swap(*$9);
+        delete $9;
+      } 
+      if($5!=nullptr) {
+        std::reverse($5->relations.begin(),$5->relations.end());
+        $$->selection.relations.insert($$->selection.relations.end(),$5->relations.begin(),$5->relations.end());
+        $$->selection.conditions.conditions.insert($$->selection.conditions.conditions.end(),$5->conditions.conditions.begin(),$5->conditions.conditions.end());
+        delete $5;
+      }
+
+      if($7 != nullptr)
+      {
+        $$->selection.relations.insert($$->selection.relations.end(),$7->begin(),$7->end());
+        delete $7;
+      }
+
+
+
+      if($10 != nullptr)
+      {
+        $$->selection.having.swap($10->conditions);
+        delete $10;
+      }
+      if($11 != nullptr)
+      {
+        $$->selection.order_by.swap(*$11);
+        delete $11;
+      }
+    }
+    | SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
