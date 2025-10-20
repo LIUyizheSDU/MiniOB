@@ -271,7 +271,7 @@ RC ExpressionBinder::bind_comparison_expression(
     return rc;
   }
 
-  if (child_bound_expressions.size() != 1) {
+  if (child_bound_expressions.size() != 1 && comparison_expr->comp()!= CompOp::EXISTS_OP && comparison_expr->comp()!= CompOp::NOT_EXISTS_OP) {
     LOG_WARN("invalid left children number of comparison expression: %d", child_bound_expressions.size());
     return RC::INVALID_ARGUMENT;
   }
