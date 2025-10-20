@@ -304,6 +304,7 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value) const
     if (rc == RC::MULTI_COLUMN_SUBQUERY || rc== RC::SUCCESS)
     {
       value.set_boolean(comp_ == CompOp::EXISTS_OP);
+      rc = RC::SUCCESS;
     }
     static_cast<SubqueryExpr *>(right_.get())->close();
     return rc;
