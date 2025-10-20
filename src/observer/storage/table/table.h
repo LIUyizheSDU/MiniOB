@@ -122,6 +122,9 @@ public:
    */
   RC visit_record(const RID &rid, function<bool(Record &)> visitor);
 
+  RC check_unique_index(vector<Record> &old_records,vector<Record> &new_records,int& nums);
+  RC rollback_unique_index(vector<Record> &old_records,vector<Record> &new_records,int nums);
+
 public:
   int32_t     table_id() const { return table_meta_.table_id(); }
   TableEngine* engine()  { return engine_.get(); }
