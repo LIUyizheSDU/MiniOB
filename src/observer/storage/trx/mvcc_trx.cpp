@@ -121,6 +121,7 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
   end_field.set_int(record, trx_kit_.max_trx_id());
 
   RC rc = table->insert_record(record, values);
+  
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record into table. rc=%s", strrc(rc));
     return rc;
@@ -168,13 +169,13 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
       trx_id_, table->table_id(), record.rid().to_string().c_str(), record.len(), strrc(rc));
 
   operations_.push_back(Operation(Operation::Type::DELETE, table, record.rid()));
-  for(Index* idx: table->engine()->get_indexes())
-  {
-    rc = idx->delete_entry(record.data(),&record.rid(), values);
-    if(OB_FAIL(rc)) {
-      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-    }
-  }
+  // for(Index* idx: table->engine()->get_indexes())
+  // {
+  //   rc = idx->delete_entry(record.data(),&record.rid(), values);
+  //   if(OB_FAIL(rc)) {
+  //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+  //   }
+  // }
 
   return RC::SUCCESS;
 }
@@ -194,6 +195,31 @@ RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
     return rc;
   }
 
+ for(Index* idx: table->engine()->get_indexes())
+  {
+    rc = idx->delete_entry(old_record.data(),&old_record.rid(), left_values);
+    if(OB_FAIL(rc)) {
+      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+    }
+  }
+
+   for(Index* idx: table->engine()->get_indexes())
+    {
+      RC rc2 = idx->insert_entry(new_record.data(),&new_record.rid(), right_values);
+      if(OB_FAIL(rc2)) {
+        LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
+        return rc2;
+      }
+    }
+
+  for(Index* idx: table->engine()->get_indexes())
+  {
+    rc = idx->delete_entry(new_record.data(),&new_record.rid(), right_values);
+    if(OB_FAIL(rc)) {
+      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+    }
+  }
+
   rc = delete_record(table, old_record, left_values);
   if(rc != RC::SUCCESS) {
     LOG_WARN("failed to delete record. rc=%s", strrc(rc));
@@ -203,6 +229,12 @@ RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
   if(rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record. rc=%s", strrc(rc));
    // ASSERT(RC::SUCCESS== insert_record(table,old_record, left_values),"fail here");
+    // RC rc2 = insert_record(table, old_record, left_values);
+    // if(rc2 != RC::SUCCESS) {
+    //   LOG_ERROR("failed to rollback record after update failure. rc=%s", strrc(rc2));
+    //   abort();
+    // }
+   
     return rc;
   }
   return rc;
