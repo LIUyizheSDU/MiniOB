@@ -50,6 +50,7 @@ enum class ExprType
   SUBQUERY,
   VALUE_LIST,
   ALIAS,
+  NULLPTR
 
 };
 
@@ -292,6 +293,31 @@ private:
   AttrType               cast_type_;  ///< 想要转换成这个类型
 };
 
+
+class NullExpr : public Expression
+{
+public:
+  NullExpr() = default;
+  virtual ~NullExpr() = default;
+
+  ExprType type() const override { return ExprType::NULLPTR; }
+  AttrType value_type() const override { return AttrType::INTS; }
+  int      value_length() const override { return 0; }
+
+  unique_ptr<Expression> copy() const override { return make_unique<NullExpr>(*this); }
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    return RC::INVALID_ARGUMENT;
+  }
+  RC try_get_value(Value &value) const override
+  {
+    return RC::INVALID_ARGUMENT;
+  }
+
+private:
+};
+
+
 /**
  * @brief 比较表达式
  * @ingroup Expression
@@ -309,7 +335,7 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    auto ptr = make_unique<ComparisonExpr>(comp_, left_->copy(), right_->copy());
+    auto ptr = make_unique<ComparisonExpr>(comp_, left_?left_->copy():nullptr, right_?right_->copy():nullptr);
     ptr->set_name(name());
     return ptr;
   }

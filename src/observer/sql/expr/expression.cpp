@@ -191,6 +191,11 @@ RC CastExpr::try_get_value(Value &result) const
 ComparisonExpr::ComparisonExpr(CompOp comp, unique_ptr<Expression> left, unique_ptr<Expression> right)
     : comp_(comp), left_(std::move(left)), right_(std::move(right))
 {
+  if(left_ == nullptr) {
+    ASSERT(comp_==CompOp::EXISTS_OP || comp_==CompOp::NOT_EXISTS_OP,"no left while comp is not Exists");
+    left_ = make_unique<NullExpr>();
+    return;
+  }
   // if (left_->type()==ExprType::UNBOUND_FIELD)
   // {
   //   left_ = std::move((std::move(left_)));
@@ -267,7 +272,7 @@ RC ComparisonExpr::compare_value(const Value &left, const Value &right, bool &re
 
 RC ComparisonExpr::try_get_value(Value &cell) const
 {
-  if (left_->type() == ExprType::VALUE && right_->type() == ExprType::VALUE) {
+  if (left_ && left_->type() == ExprType::VALUE && right_ && right_->type() == ExprType::VALUE) {
     ValueExpr *  left_value_expr  = static_cast<ValueExpr *>(left_.get());
     ValueExpr *  right_value_expr = static_cast<ValueExpr *>(right_.get());
     const Value &left_cell        = left_value_expr->get_value();
@@ -292,7 +297,7 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value) const
   Value left_value;
   Value right_value;
   RC rc = RC::SUCCESS;
-  if(left_ == nullptr) {
+  if(left_ == nullptr || left_->type()==ExprType::NULLPTR) {
 
     ASSERT(comp_==CompOp::EXISTS_OP || comp_==CompOp::NOT_EXISTS_OP,"no left while comp is not Exists");
     rc = right_->get_value(tuple, right_value);
