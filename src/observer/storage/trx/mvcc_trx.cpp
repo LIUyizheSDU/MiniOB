@@ -195,30 +195,30 @@ RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
     return rc;
   }
 
- for(Index* idx: table->engine()->get_indexes())
-  {
-    rc = idx->delete_entry(old_record.data(),&old_record.rid(), left_values);
-    if(OB_FAIL(rc)) {
-      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-    }
-  }
+//  for(Index* idx: table->engine()->get_indexes())
+//   {
+//     rc = idx->delete_entry(old_record.data(),&old_record.rid(), left_values);
+//     if(OB_FAIL(rc)) {
+//       LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+//     }
+//   }
 
-   for(Index* idx: table->engine()->get_indexes())
-    {
-      RC rc2 = idx->insert_entry(new_record.data(),&new_record.rid(), right_values);
-      if(OB_FAIL(rc2)) {
-        LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
-        return rc2;
-      }
-    }
+//    for(Index* idx: table->engine()->get_indexes())
+//     {
+//       RC rc2 = idx->insert_entry(new_record.data(),&new_record.rid(), right_values);
+//       if(OB_FAIL(rc2)) {
+//         LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
+//         return rc2;
+//       }
+//     }
 
-  for(Index* idx: table->engine()->get_indexes())
-  {
-    rc = idx->delete_entry(new_record.data(),&new_record.rid(), right_values);
-    if(OB_FAIL(rc)) {
-      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-    }
-  }
+//   for(Index* idx: table->engine()->get_indexes())
+//   {
+//     rc = idx->delete_entry(new_record.data(),&new_record.rid(), right_values);
+//     if(OB_FAIL(rc)) {
+//       LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+//     }
+//   }
 
   rc = delete_record(table, old_record, left_values);
   if(rc != RC::SUCCESS) {
