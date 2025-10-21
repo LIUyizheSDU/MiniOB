@@ -23,6 +23,21 @@ RC ExpressionIterator::iterate_child_expr(Expression &expr, function<RC(unique_p
   RC rc = RC::SUCCESS;
 
   switch (expr.type()) {
+    case ExprType::LENGTH: {
+      // LengthExpr has one child
+      auto &length_expr = static_cast<LengthExpr &>(expr);
+      rc = callback(length_expr.child());
+    } break;
+    case ExprType::ROUND: {
+      // RoundExpr has one child
+      auto &round_expr = static_cast<RoundExpr &>(expr);
+      rc = callback(round_expr.child());
+    } break;
+    case ExprType::DATE_FORMAT: {
+      // DateFormatExpr has two children
+      auto &date_format_expr = static_cast<DateFormatExpr &>(expr);
+      rc = callback(date_format_expr.child());
+    } break;
     case ExprType::CAST: {
       auto &cast_expr = static_cast<CastExpr &>(expr);
       rc = callback(cast_expr.child());

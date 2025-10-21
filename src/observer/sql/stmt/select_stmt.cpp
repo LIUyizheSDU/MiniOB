@@ -42,6 +42,22 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
     return RC::INVALID_ARGUMENT;
   }
 
+  if (select_sql.relations.empty()) {
+    for (const auto &expr : select_sql.expressions) {
+      Value value;
+      RC rc = expr->try_get_value(value);
+      if (OB_FAIL(rc)) {
+        LOG_INFO("cannot get value from expression. rc=%s", strrc(rc));
+        return rc;
+      }
+    }
+    SelectStmt *select_stmt = new SelectStmt();
+    select_stmt->query_expressions_.swap(select_sql.expressions);
+    stmt                      = select_stmt;
+    return RC::SUCCESS;
+
+  }
+
   BinderContext tmp_binder_context;
 
   // collect tables in `from` statement

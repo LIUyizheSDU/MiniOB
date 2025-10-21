@@ -52,6 +52,7 @@ enum class PhysicalOperatorType
   ORDER_BY,
   SCALAR_GROUP_BY,
   HASH_GROUP_BY,
+  FUNCTION,
   GROUP_BY_VEC,
   AGGREGATE_VEC,
   EXPR_VEC,

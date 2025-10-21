@@ -66,6 +66,9 @@ private:
   RC bind_field_expression(unique_ptr<Expression> &field_expr, vector<unique_ptr<Expression>> &bound_expressions);
   RC bind_value_expression(unique_ptr<Expression> &value_expr, vector<unique_ptr<Expression>> &bound_expressions);
   RC bind_cast_expression(unique_ptr<Expression> &cast_expr, vector<unique_ptr<Expression>> &bound_expressions);
+  RC bind_length_expression(unique_ptr<Expression> &length_expr, vector<unique_ptr<Expression>> &bound_expressions);
+  RC bind_round_expression(unique_ptr<Expression> &round_expr, vector<unique_ptr<Expression>> &bound_expressions);
+  RC bind_date_format_expression(unique_ptr<Expression> &date_format_expr, vector<unique_ptr<Expression>> &bound_expressions);
   RC bind_comparison_expression(
       unique_ptr<Expression> &comparison_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_conjunction_expression(
