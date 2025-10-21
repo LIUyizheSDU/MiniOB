@@ -1037,7 +1037,7 @@ string DateFormatExpr::process_format(int date, const string &format) const
           }
           break;
         default:  // 非法格式符，原样输出
-          ret += '%';
+          //ret += '%';
           ret += specifier;
           break;
       }
