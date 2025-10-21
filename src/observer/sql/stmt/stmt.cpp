@@ -60,7 +60,8 @@ RC Stmt::create_stmt(Db *db, ParsedSqlNode &sql_node, Stmt *&stmt)
     case SCF_DELETE: {
       return DeleteStmt::create(db, sql_node.deletion, stmt);
     }
-    case SCF_SELECT: {
+    case SCF_SELECT:
+    case SCF_SELECT_EXPR: {
       return SelectStmt::create(db, sql_node.selection, stmt);
     }
     case SCF_UPDATE: {

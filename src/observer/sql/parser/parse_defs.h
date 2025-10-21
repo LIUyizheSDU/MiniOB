@@ -325,6 +325,7 @@ enum SqlCommandFlag
   SCF_HELP,
   SCF_EXIT,
   SCF_EXPLAIN,
+  SCF_SELECT_EXPR,
   SCF_SET_VARIABLE,  ///< 设置变量
 };
 /**

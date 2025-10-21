@@ -139,6 +139,9 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         AS
         TEXT_T
         OR
+        LENGTH
+        ROUND
+        DATE_FORMAT
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -753,6 +756,13 @@ select_stmt:        /*  select 语句的语法解析树*/
         delete $9;
       }
     }
+    | SELECT expression_list {
+      $$ = new ParsedSqlNode(SCF_SELECT_EXPR);
+      if ($2 != nullptr) {
+        $$->selection.expressions.swap(*$2);
+        delete $2;
+      }
+    }
     ;
 
 order_by_list:
@@ -829,8 +839,23 @@ expression_list:
     }
     ;
 expression:
-   
-    expression '+' expression {
+    LENGTH LBRACE expression RBRACE {
+      $$ = new LengthExpr(std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
+    }
+    | ROUND LBRACE expression RBRACE {
+      $$ = new RoundExpr(std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
+    } 
+     | ROUND LBRACE expression COMMA expression RBRACE {
+      $$ = new RoundExpr(std::unique_ptr<Expression>($3),std::unique_ptr<Expression>($5));
+      $$->set_name(token_name(sql_string, &@$));
+    } 
+    | DATE_FORMAT LBRACE expression COMMA  expression RBRACE {
+      $$ = new DateFormatExpr(std::unique_ptr<Expression>($3),std::unique_ptr<Expression>($5));
+      $$->set_name(token_name(sql_string, &@$));
+    } 
+    | expression '+' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::ADD, $1, $3, sql_string, &@$);
     }
     | expression '-' expression {

@@ -21,6 +21,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/field/field.h"
 #include "sql/expr/aggregator.h"
 #include "storage/common/chunk.h"
+#include "cmath"
 
 class Tuple;
 
@@ -50,7 +51,10 @@ enum class ExprType
   SUBQUERY,
   VALUE_LIST,
   ALIAS,
-  NULLPTR
+  NULLPTR,
+  LENGTH,
+  ROUND,
+  DATE_FORMAT
 
 };
 
@@ -153,7 +157,12 @@ public:
   StarExpr(const char *table_name) : table_name_(table_name) {}
   virtual ~StarExpr() = default;
 
-  unique_ptr<Expression> copy() const override { auto ptr = make_unique<StarExpr>(table_name_.c_str());ptr->set_name(name()); return ptr; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<StarExpr>(table_name_.c_str());
+    ptr->set_name(name());
+    return ptr;
+  }
 
   ExprType type() const override { return ExprType::STAR; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
@@ -175,7 +184,12 @@ public:
 
   virtual ~UnboundFieldExpr() = default;
 
-  unique_ptr<Expression> copy() const override { auto ptr =  make_unique<UnboundFieldExpr>(table_name_, field_name_); ptr->set_name(name()); return ptr; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<UnboundFieldExpr>(table_name_, field_name_);
+    ptr->set_name(name());
+    return ptr;
+  }
 
   ExprType type() const override { return ExprType::UNBOUND_FIELD; }
   AttrType value_type() const override { return AttrType::UNDEFINED; }
@@ -205,7 +219,12 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { auto ptr = make_unique<FieldExpr>(field_); ptr->set_name(name()); return ptr; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<FieldExpr>(field_);
+    ptr->set_name(name());
+    return ptr;
+  }
 
   ExprType type() const override { return ExprType::FIELD; }
   AttrType value_type() const override { return field_.attr_type(); }
@@ -240,7 +259,12 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { auto ptr = make_unique<ValueExpr>(value_); ptr->set_name(name()); return ptr; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<ValueExpr>(value_);
+    ptr->set_name(name());
+    return ptr;
+  }
 
   RC get_value(const Tuple &tuple, Value &value) const override;
   RC get_column(Chunk &chunk, Column &column) override;
@@ -271,7 +295,12 @@ public:
   CastExpr(unique_ptr<Expression> child, AttrType cast_type);
   virtual ~CastExpr();
 
-  unique_ptr<Expression> copy() const override { auto ptr = make_unique<CastExpr>(child_->copy(), cast_type_); ptr->set_name(name()); return ptr; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<CastExpr>(child_->copy(), cast_type_);
+    ptr->set_name(name());
+    return ptr;
+  }
 
   ExprType type() const override { return ExprType::CAST; }
 
@@ -293,11 +322,10 @@ private:
   AttrType               cast_type_;  ///< 想要转换成这个类型
 };
 
-
 class NullExpr : public Expression
 {
 public:
-  NullExpr() = default;
+  NullExpr()          = default;
   virtual ~NullExpr() = default;
 
   ExprType type() const override { return ExprType::NULLPTR; }
@@ -305,18 +333,11 @@ public:
   int      value_length() const override { return 0; }
 
   unique_ptr<Expression> copy() const override { return make_unique<NullExpr>(*this); }
-  RC get_value(const Tuple &tuple, Value &value) const override
-  {
-    return RC::INVALID_ARGUMENT;
-  }
-  RC try_get_value(Value &value) const override
-  {
-    return RC::INVALID_ARGUMENT;
-  }
+  RC                     get_value(const Tuple &tuple, Value &value) const override { return RC::INVALID_ARGUMENT; }
+  RC                     try_get_value(Value &value) const override { return RC::INVALID_ARGUMENT; }
 
 private:
 };
-
 
 /**
  * @brief 比较表达式
@@ -335,7 +356,7 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    auto ptr = make_unique<ComparisonExpr>(comp_, left_?left_->copy():nullptr, right_?right_->copy():nullptr);
+    auto ptr = make_unique<ComparisonExpr>(comp_, left_ ? left_->copy() : nullptr, right_ ? right_->copy() : nullptr);
     ptr->set_name(name());
     return ptr;
   }
@@ -348,8 +369,8 @@ public:
 
   unique_ptr<Expression> &left() { return left_; }
   unique_ptr<Expression> &right() { return right_; }
-  Expression *          left_ptr() const { return left_.get(); }
-  Expression *          right_ptr() const { return right_.get(); }
+  Expression             *left_ptr() const { return left_.get(); }
+  Expression             *right_ptr() const { return right_.get(); }
 
   /**
    * 尝试在没有tuple的情况下获取当前表达式的值
@@ -471,8 +492,8 @@ public:
 
   unique_ptr<Expression> &left() { return left_; }
   unique_ptr<Expression> &right() { return right_; }
-  Expression *          left_ptr() const { return left_.get(); }
-  Expression *          right_ptr() const { return (right_ ? right_.get() : nullptr); }
+  Expression             *left_ptr() const { return left_.get(); }
+  Expression             *right_ptr() const { return (right_ ? right_.get() : nullptr); }
 
 private:
   RC calc_value(const Value &left_value, const Value &right_value, Value &value) const;
@@ -535,7 +556,12 @@ public:
 
   bool equal(const Expression &other) const override;
 
-  unique_ptr<Expression> copy() const override { auto ptr = make_unique<AggregateExpr>(aggregate_type_, child_->copy()); ptr->set_name(name()); return ptr; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<AggregateExpr>(aggregate_type_, child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
 
   ExprType type() const override { return ExprType::AGGREGATION; }
 
@@ -562,8 +588,6 @@ private:
   unique_ptr<Expression> child_;
 };
 
-
-
 class PhysicalOperator;
 class LogicalOperator;
 class SelectStmt;
@@ -572,92 +596,293 @@ class ParsedSqlNode;
 class Trx;
 class SubqueryExpr : public Expression
 {
-  public:
-  SubqueryExpr(ParsedSqlNode *select_sql_node)
-      : select_sql_node_(select_sql_node) {}
+public:
+  SubqueryExpr(ParsedSqlNode *select_sql_node) : select_sql_node_(select_sql_node) {}
 
   ~SubqueryExpr() override;
 
   ExprType type() const override { return ExprType::SUBQUERY; }
 
-  ParsedSqlNode* select_sql_node() const { return select_sql_node_; }
-  shared_ptr<SelectStmt> select_stmt() const { return select_stmt_; }
-  shared_ptr<LogicalOperator> logical_operator() const { return logical_operator_; }
+  ParsedSqlNode               *select_sql_node() const { return select_sql_node_; }
+  shared_ptr<SelectStmt>       select_stmt() const { return select_stmt_; }
+  shared_ptr<LogicalOperator>  logical_operator() const { return logical_operator_; }
   shared_ptr<PhysicalOperator> physical_operator() const { return physical_operator_; }
 
   void close();
-  void set_trx(Trx* trx) { this->trx_ = trx; }
+  void set_trx(Trx *trx) { this->trx_ = trx; }
 
-  AttrType value_type() const override; 
+  AttrType value_type() const override;
 
   unique_ptr<Expression> copy() const override;
 
-  void set_stmt(SelectStmt* stmt); 
-  
-  void set_logical_oper(LogicalOperator* logical_oper);
-  void set_physical_oper(PhysicalOperator* physical_oper);
+  void set_stmt(SelectStmt *stmt);
+
+  void set_logical_oper(LogicalOperator *logical_oper);
+  void set_physical_oper(PhysicalOperator *physical_oper);
 
   RC get_value(const Tuple &tuple, Value &value) const override;
   RC try_get_value(Value &value) const override;
 
-  private:
-  mutable ParsedSqlNode* select_sql_node_ = nullptr;  ///< 子查询的SQL语句
-  shared_ptr<SelectStmt> select_stmt_ = nullptr;  ///< 子查询的SELECT语句
-  shared_ptr<LogicalOperator> logical_operator_ = nullptr;  ///< 子查询的逻辑算子
+private:
+  mutable ParsedSqlNode       *select_sql_node_   = nullptr;  ///< 子查询的SQL语句
+  shared_ptr<SelectStmt>       select_stmt_       = nullptr;  ///< 子查询的SELECT语句
+  shared_ptr<LogicalOperator>  logical_operator_  = nullptr;  ///< 子查询的逻辑算子
   shared_ptr<PhysicalOperator> physical_operator_ = nullptr;  ///< 子查询的物理算子
-  mutable bool is_open = false;
-  mutable Trx* trx_ = nullptr;
-
+  mutable bool                 is_open            = false;
+  mutable Trx                 *trx_               = nullptr;
 };
 
-class ValueListExpr:public Expression
+class ValueListExpr : public Expression
 {
-  public:
+public:
   ValueListExpr() = default;
   ValueListExpr(const vector<Value> &values) : values_(values) {}
-  void swap(vector<Value> &other) {
-    values_.swap(other);
-  }
-  ExprType type() const override { return ExprType::VALUE_LIST; }
+  void           swap(vector<Value> &other) { values_.swap(other); }
+  ExprType       type() const override { return ExprType::VALUE_LIST; }
   vector<Value> &values() { return values_; }
-  AttrType value_type() const override { if(values_.empty()) return AttrType::UNDEFINED; else return values_[0].attr_type(); }
-  RC get_value(const Tuple &tuple, Value &value) const override{ if(current_get_idx_ < values_.size()) { value = values_[current_get_idx_++]; return RC::SUCCESS; }current_get_idx_ = 0; return RC::RECORD_EOF; }
-  RC try_get_value(Value &value) const override{ if(current_get_idx_ < values_.size()) { value = values_[current_get_idx_++]; return RC::SUCCESS; }current_get_idx_=0; return RC::RECORD_EOF; }
-  void close() const {current_get_idx_ = 0;}
-  unique_ptr<Expression> copy() const override {auto ptr =  make_unique<ValueListExpr>(values_); ptr->set_name(name()); return ptr; }
+  AttrType       value_type() const override
+  {
+    if (values_.empty())
+      return AttrType::UNDEFINED;
+    else
+      return values_[0].attr_type();
+  }
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    if (current_get_idx_ < values_.size()) {
+      value = values_[current_get_idx_++];
+      return RC::SUCCESS;
+    }
+    current_get_idx_ = 0;
+    return RC::RECORD_EOF;
+  }
+  RC try_get_value(Value &value) const override
+  {
+    if (current_get_idx_ < values_.size()) {
+      value = values_[current_get_idx_++];
+      return RC::SUCCESS;
+    }
+    current_get_idx_ = 0;
+    return RC::RECORD_EOF;
+  }
+  void                   close() const { current_get_idx_ = 0; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<ValueListExpr>(values_);
+    ptr->set_name(name());
+    return ptr;
+  }
 
-  private:
+private:
   vector<Value> values_;
-  mutable int current_get_idx_ = 0;
+  mutable int   current_get_idx_ = 0;
 };
 
-class AliasExpr: public Expression
+class AliasExpr : public Expression
 {
-  public:
-    AliasExpr(const string &alias_name, unique_ptr<Expression> child)
-        : alias_name_(alias_name), child_(std::move(child)) {}
+public:
+  AliasExpr(const string &alias_name, unique_ptr<Expression> child) : alias_name_(alias_name), child_(std::move(child))
+  {}
 
-    ExprType type() const override { return ExprType::ALIAS; }
+  ExprType type() const override { return ExprType::ALIAS; }
 
-    const char *name() const override { return alias_name_.c_str(); }
+  const char *name() const override { return alias_name_.c_str(); }
 
-    AttrType value_type() const override { return child_->value_type(); }
+  AttrType value_type() const override { return child_->value_type(); }
 
-    RC get_value(const Tuple &tuple, Value &value) const override { return child_->get_value(tuple, value); }
+  RC get_value(const Tuple &tuple, Value &value) const override { return child_->get_value(tuple, value); }
 
-    RC try_get_value(Value &value) const override { return child_->try_get_value(value); }
+  RC try_get_value(Value &value) const override { return child_->try_get_value(value); }
 
-    int value_length() const override { return child_->value_length(); }
+  int value_length() const override { return child_->value_length(); }
 
-    unique_ptr<Expression> &child()  { return child_; }
+  unique_ptr<Expression> &child() { return child_; }
 
-    unique_ptr<Expression> copy() const override {
-        auto ptr = make_unique<AliasExpr>(alias_name_, child_->copy());
-        ptr->set_name(name());
-        return ptr;
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<AliasExpr>(alias_name_, child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
+
+private:
+  string                 alias_name_;
+  unique_ptr<Expression> child_;
+};
+
+class LengthExpr : public Expression
+{
+public:
+  LengthExpr(unique_ptr<Expression> child) : child_(std::move(child)) {}
+  virtual ~LengthExpr() = default;
+
+  ExprType type() const override { return ExprType::LENGTH; }
+
+  AttrType value_type() const override { return AttrType::INTS; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<LengthExpr>(child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    RC rc = child_->get_value(tuple, value);
+    if (rc != RC::SUCCESS) {
+      return rc;
     }
+    if (value.attr_type() != AttrType::CHARS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    int len = value.length();
+    value.set_int(len);
+    // if (value.is_null()) {
+    //   return RC::SUCCESS;
+    // }
+    // value = Value(static_cast<int64_t>(value.length()));
+    return RC::SUCCESS;
+  }
 
-  private:
-    string alias_name_;
-    unique_ptr<Expression> child_;
+  unique_ptr<Expression> &child() { return child_; }
+
+  RC try_get_value(Value &value) const override
+  {
+    RC rc = child_->try_get_value(value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    if (value.attr_type() != AttrType::CHARS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    int len = value.length();
+    value.set_int(len);
+    return RC::SUCCESS;
+  }
+
+private:
+  unique_ptr<Expression> child_;
+};
+
+class RoundExpr : public Expression
+{
+public:
+  RoundExpr(unique_ptr<Expression> child) : child_(std::move(child)) {}
+  RoundExpr(unique_ptr<Expression> child, unique_ptr<Expression> decimal_places) : child_(std::move(child)) {
+    ASSERT(decimal_places->type() == ExprType::VALUE, "decimal places expression must be a value expression");
+    Value tmp;
+    decimal_places->try_get_value(tmp);
+    ASSERT(tmp.attr_type() == AttrType::INTS, "decimal places expression must be an integer value");
+    num = tmp.get_int();
+  }
+  virtual ~RoundExpr() = default;
+
+  ExprType type() const override { return ExprType::ROUND; }
+
+  AttrType value_type() const override { return AttrType::FLOATS; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<LengthExpr>(child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  unique_ptr<Expression> &child() { return child_; }
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    RC rc = child_->get_value(tuple, value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    if (value.attr_type() != AttrType::FLOATS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    float rounded = round_to_decimal(value.get_float(), num);
+    value.set_float(rounded);
+    // if (value.is_null()) {
+    //   return RC::SUCCESS;
+    // }
+    // value = Value(static_cast<int64_t>(value.length()));
+    return RC::SUCCESS;
+  }
+
+  RC try_get_value(Value &value) const override
+  {
+    RC rc = child_->try_get_value(value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    if (value.attr_type() != AttrType::FLOATS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    float rounded = round_to_decimal(value.get_float(), num);
+    value.set_float(rounded);
+    return RC::SUCCESS;
+  }
+
+private:
+float round_to_decimal(float num, int decimal_places) const {
+    float factor = std::pow(10.0f, decimal_places);
+    return std::round(num * factor) / factor;
+}
+  unique_ptr<Expression> child_;
+  int num = 0;
+};
+
+class DateFormatExpr : public Expression
+{
+public:
+  DateFormatExpr( unique_ptr<Expression> date_expr, const string& format ) : date_expr_(date_expr->copy()), format_(format) {}
+  DateFormatExpr(unique_ptr<Expression> date_expr, unique_ptr<Expression> format) : date_expr_(std::move(date_expr)) {
+    ASSERT(format->type() == ExprType::VALUE, "format expression must be a value expression");
+    Value tmp;
+    format->try_get_value(tmp);
+    ASSERT(tmp.attr_type() == AttrType::CHARS, "format expression must be a string value");
+    format_ = tmp.get_string();
+
+  }
+  virtual ~DateFormatExpr() = default;
+  ExprType               type() const override { return ExprType::DATE_FORMAT; }
+  AttrType               value_type() const override { return AttrType::CHARS; }
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<DateFormatExpr>(date_expr_->copy(), format_);
+    ptr->set_name(name());
+    return ptr;
+  }
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    RC rc = date_expr_->get_value(tuple, value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    if (value.attr_type() != AttrType::DATES) {
+      return RC::INVALID_ARGUMENT;
+    }
+    string formatted = process_format(value.get_int(), format_);
+    value.set_string(formatted.c_str());
+    return RC::SUCCESS;
+  }
+  RC try_get_value(Value &value) const override
+  {
+    RC rc = date_expr_->try_get_value(value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    if (value.attr_type() != AttrType::DATES) {
+      return RC::INVALID_ARGUMENT;
+    }
+    string formatted = process_format(value.get_int(), format_);
+    value.set_string(formatted.c_str());
+    return RC::SUCCESS;
+  }
+
+  unique_ptr<Expression> &child() { return date_expr_; }
+
+private:
+  string process_format(int date, const string &format) const;
+  unique_ptr<Expression> date_expr_;
+  string                 format_;
 };
