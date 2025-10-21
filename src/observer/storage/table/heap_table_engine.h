@@ -50,6 +50,7 @@ public:
   RC init() override;
   RC record_to_values(const Record &record, vector<Value> &values) override;
   vector<Index *> get_indexes() const override { return indexes_; }
+  RC remove_index(const char *index_name) override;
 private:
   RC insert_entry_of_indexes(const char *record, const RID &rid, vector<Value> &values);
   RC delete_entry_of_indexes(const char *record, const RID &rid, vector<Value> &values, bool error_on_not_exists);

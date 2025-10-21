@@ -262,7 +262,19 @@ RC HeapTableEngine::create_index(Trx *trx,const vector<const FieldMeta *> &field
   LOG_INFO("Successfully added a new index (%s) on the table (%s)", index_name, table_meta_->name());
   return rc;
 }
-
+RC HeapTableEngine::remove_index(const char *index_name)
+{
+  for (auto it = indexes_.begin(); it != indexes_.end(); ++it) {
+    Index *index = *it;
+    if (0 == strcmp(index->index_meta().name(), index_name)) {
+      delete index;
+      indexes_.erase(it);
+      LOG_INFO("Successfully removed index (%s) from the table (%s)", index_name, table_meta_->name());
+      return RC::SUCCESS;
+    }
+  }
+  return RC::INVALID_ARGUMENT;
+}
 RC HeapTableEngine::insert_entry_of_indexes(const char *record, const RID &rid,vector<Value> &values)
 {
   RC rc = RC::SUCCESS;
