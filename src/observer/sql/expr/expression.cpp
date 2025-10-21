@@ -305,6 +305,11 @@ RC ComparisonExpr::get_value(const Tuple &tuple, Value &value) const
     {
       value.set_boolean(comp_ == CompOp::EXISTS_OP);
       rc = RC::SUCCESS;
+    } 
+    else if (rc == RC::RECORD_EOF)
+    {
+      value.set_boolean(comp_ == CompOp::NOT_EXISTS_OP);
+      rc = RC::SUCCESS;
     }
     static_cast<SubqueryExpr *>(right_.get())->close();
     return rc;

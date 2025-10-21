@@ -91,7 +91,28 @@ RC UpdatePhysicalOperator::open(Trx *trx)
       }
     }
   }
+  
+//  for (Record &record : records_) {
+//     Record new_record;
+//     rc = table_->modify_record(static_cast<int>(values_.size()), values_.data(), attrs_, new_record, record);
+//     if (rc != RC::SUCCESS) {
+//       LOG_WARN("failed to modify record: %s", strrc(rc));
+//       return rc;
+//     }
+//     vector<Value> old_values;
+//     vector<Value> new_values;
+//     rc = trx_->update_record(table_, record, new_record, old_values, new_values);
+//     if (rc != RC::SUCCESS) {
+//       LOG_WARN("failed to update record: %s", strrc(rc));
+//       return rc;
+//     }
+//  }
 
+ vector<Record> new_records;
+ vector<Record> new_records2;
+ vector<Record> new_records3;
+ vector<Record> records2;
+ vector<Record> records3;
  for (Record &record : records_) {
     Record new_record;
     rc = table_->modify_record(static_cast<int>(values_.size()), values_.data(), attrs_, new_record, record);
@@ -99,16 +120,35 @@ RC UpdatePhysicalOperator::open(Trx *trx)
       LOG_WARN("failed to modify record: %s", strrc(rc));
       return rc;
     }
+    new_records.push_back(new_record);
+ }
+ new_records2 = new_records;
+  new_records3 = new_records;
+  records2 = records_;
+  records3 = records_;
+  int nums=0;
+  
+  rc = table_->check_unique_index(records_, new_records,nums);
+  nums = nums -1;
+  table_->rollback_unique_index(records2, new_records2,nums);
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("unique index check failed: %s", strrc(rc));
+    return rc;
+  }
+  
+  for(int i=0;i<records_.size();i++) {
+    Record &old_record = records3[i];
+    Record &new_record = new_records3[i];
     vector<Value> old_values;
     vector<Value> new_values;
-    rc = trx_->update_record(table_, record, new_record, old_values, new_values);
+    rc = trx_->update_record(table_, old_record, new_record, old_values, new_values);
     if (rc != RC::SUCCESS) {
       LOG_WARN("failed to update record: %s", strrc(rc));
       return rc;
     }
- }
+  }
 
-  return RC::SUCCESS; 
+  return RC::SUCCESS;
 }
 
 RC UpdatePhysicalOperator::next()

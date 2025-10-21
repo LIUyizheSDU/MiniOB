@@ -187,6 +187,52 @@ RC Db::create_table(const char *table_name, span<const AttrInfoSqlNode> attribut
   return RC::SUCCESS;
 }
 
+RC Db::drop_index(const char *table_name, const char *index_name) {
+  RC rc = RC::SUCCESS;
+
+  auto iter = opened_tables_.find(table_name);
+  if (iter == opened_tables_.end()) {
+    LOG_ERROR("Table %s does not exist.", table_name);
+    return RC::SCHEMA_TABLE_NOT_EXIST;
+  }
+  string  table_file_path = table_meta_file(path_.c_str(), table_name);
+  Table *table = iter->second;
+  rc = table->engine()->remove_index(index_name);
+  TableMeta& table_meta = const_cast<TableMeta&>(table->table_meta());
+  const IndexMeta *index = table_meta.index(index_name);
+  if (index == nullptr) {
+    LOG_ERROR("Index %s does not exist in table %s.", index_name, table_name);
+    return RC::INVALID_ARGUMENT;
+  }
+  // 删除索引
+  string file_name = string(table_name)+"-"+string(index->name())+".index";
+  if(remove((path_+"/"+file_name).c_str()) != 0) {
+    LOG_ERROR("Failed to remove index file %s, error: %s", file_name.c_str(), strerror(errno));
+    return RC::INVALID_ARGUMENT;
+  }
+
+  rc = table_meta.drop_index(index_name);
+  if (rc != RC::SUCCESS) {
+    LOG_ERROR("Failed to drop index %s from table meta %s.", index_name, table_name);
+    return rc;
+  }
+
+  fstream fs;
+  fs.open(table_file_path, ios_base::out | ios_base::binary);
+  if (!fs.is_open()) {
+    LOG_ERROR("Failed to open file for write. file name=%s, errmsg=%s", table_file_path.c_str(), strerror(errno));
+    return RC::IOERR_OPEN;
+  }
+
+  // 记录元数据到文件中
+  table_meta.serialize(fs);
+  fs.close();
+
+  LOG_INFO("Drop index success. index name=%s on table=%s", index_name, table_name);
+
+  return rc;
+}
+
 RC     Db::drop_table(const char *table_name) { 
   RC rc = RC::SUCCESS;
 

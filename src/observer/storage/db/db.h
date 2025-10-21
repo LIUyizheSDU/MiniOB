@@ -73,6 +73,8 @@ public:
   
   RC drop_table(const char *table_name);
 
+  RC drop_index(const char *table_name, const char *index_name);
+
   /**
    * @brief 根据表名查找表
    */

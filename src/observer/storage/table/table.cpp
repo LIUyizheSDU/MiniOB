@@ -36,12 +36,11 @@ See the Mulan PSL v2 for more details. */
 #include "storage/table/lsm_table_engine.h"
 #include "table.h"
 #include "common/null_map.h"
-Table::~Table()
-{
-}
+Table::~Table() {}
 
 RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, const char *base_dir,
-    span<const AttrInfoSqlNode> attributes, const vector<string> &primary_keys, StorageFormat storage_format, StorageEngine storage_engine)
+    span<const AttrInfoSqlNode> attributes, const vector<string> &primary_keys, StorageFormat storage_format,
+    StorageEngine storage_engine)
 {
   if (table_id < 0) {
     LOG_WARN("invalid table id. table_id=%d, table_name=%s", table_id, name);
@@ -77,7 +76,8 @@ RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, c
 
   // 创建文件
   const vector<FieldMeta> *trx_fields = db->trx_kit().trx_fields();
-  if ((rc = table_meta_.init(table_id, name, trx_fields, attributes, primary_keys, storage_format, storage_engine)) != RC::SUCCESS) {
+  if ((rc = table_meta_.init(table_id, name, trx_fields, attributes, primary_keys, storage_format, storage_engine)) !=
+      RC::SUCCESS) {
     LOG_ERROR("Failed to init table meta. name:%s, ret:%d", name, rc);
     return rc;  // delete table file
   }
@@ -93,7 +93,7 @@ RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, c
   table_meta_.serialize(fs);
   fs.close();
 
-  db_       = db;
+  db_ = db;
 
   string             data_file = table_data_file(base_dir, name);
   BufferPoolManager &bpm       = db->buffer_pool_manager();
@@ -146,7 +146,7 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
   }
   fs.close();
 
-  db_       = db;
+  db_ = db;
 
   // // 加载数据文件
   // RC rc = init_record_handler(base_dir);
@@ -159,7 +159,7 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
 
   if (table_meta_.storage_engine() == StorageEngine::HEAP) {
     engine_ = make_unique<HeapTableEngine>(&table_meta_, db_, this);
-  }  else if (table_meta_.storage_engine() == StorageEngine::LSM) {
+  } else if (table_meta_.storage_engine() == StorageEngine::LSM) {
     engine_ = make_unique<LsmTableEngine>(&table_meta_, db_, this);
   } else {
     rc = RC::UNSUPPORTED;
@@ -176,45 +176,34 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
   return rc;
 }
 
-RC Table::
-insert_record(Record &record, vector<Value> &values)
-{
-  return engine_->insert_record(record,values);
-}
+RC Table::insert_record(Record &record, vector<Value> &values) { return engine_->insert_record(record, values); }
 
-RC Table::update_record(const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
+RC Table::update_record(
+    const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
 {
   return engine_->update_record(old_record, new_record, left_values, right_values);
 }
 
-RC Table::visit_record(const RID &rid, function<bool(Record &)> visitor)
-{
-  return engine_->visit_record(rid, visitor);
-}
+RC Table::visit_record(const RID &rid, function<bool(Record &)> visitor) { return engine_->visit_record(rid, visitor); }
 
-RC Table::insert_record_with_trx(Record &record, Trx *trx)
-{
-  return engine_->insert_record_with_trx(record, trx);
-}
+RC Table::insert_record_with_trx(Record &record, Trx *trx) { return engine_->insert_record_with_trx(record, trx); }
 RC Table::delete_record_with_trx(const Record &record, Trx *trx)
 {
   return engine_->delete_record_with_trx(record, trx);
 }
 
-RC Table::update_record_with_trx(const Record &old_record, const Record &new_record, Trx* trx)
+RC Table::update_record_with_trx(const Record &old_record, const Record &new_record, Trx *trx)
 {
   return engine_->update_record_with_trx(old_record, new_record, trx);
 }
 
-RC Table::get_record(const RID &rid, Record &record)
-{
-  return engine_->get_record(rid, record);
-}
+RC Table::get_record(const RID &rid, Record &record) { return engine_->get_record(rid, record); }
 
 const char *Table::name() const { return table_meta_.name(); }
 
 const TableMeta &Table::table_meta() const { return table_meta_; }
-RC Table::modify_record(int value_num, const Value *values,vector<string>& attrs,Record &record,const Record &old_record)
+RC               Table::modify_record(
+    int value_num, const Value *values, vector<string> &attrs, Record &record, const Record &old_record)
 {
   RC rc = RC::SUCCESS;
   // 检查字段类型是否一致
@@ -225,25 +214,24 @@ RC Table::modify_record(int value_num, const Value *values,vector<string>& attrs
   int   record_size = table_meta_.record_size();
   char *record_data = (char *)malloc(record_size);
   record.set_data(record_data, record_size);
-  //memset(record_data, 0, record_size);
+  // memset(record_data, 0, record_size);
   memcpy(record_data, old_record.data(), record_size);
   // 复制所有字段的值
-  //const int normal_field_start_index = table_meta_.sys_field_num();
-  
-  const FieldMeta *field = table_meta_.field("null_bitmap");
-  int offset = field->offset();
-  NullMap null_map(*((int*)(record_data+offset)));
+  // const int normal_field_start_index = table_meta_.sys_field_num();
+
+  const FieldMeta *field  = table_meta_.field("null_bitmap");
+  int              offset = field->offset();
+  NullMap          null_map(*((int *)(record_data + offset)));
 
   for (int i = 0; i < value_num && OB_SUCC(rc); i++) {
     const FieldMeta *field = table_meta_.field(attrs[i].c_str());
-    const Value &    value = values[i];
+    const Value     &value = values[i];
 
     null_map.set_not_null(field->field_id());
-    if( value.attr_type() == AttrType::NULLS) {
+    if (value.attr_type() == AttrType::NULLS) {
       null_map.set_null(field->field_id());
       rc = set_value_to_record(record_data, value, field);
-    }
-    else if (field->type() != value.attr_type()) {
+    } else if (field->type() != value.attr_type()) {
       Value real_value;
       rc = Value::cast_to(value, field->type(), real_value);
       if (OB_FAIL(rc)) {
@@ -255,7 +243,7 @@ RC Table::modify_record(int value_num, const Value *values,vector<string>& attrs
     } else {
       rc = set_value_to_record(record_data, value, field);
     }
-      if (OB_FAIL(rc)) {
+    if (OB_FAIL(rc)) {
       LOG_WARN("failed to make record. table name:%s", table_meta_.name());
       free(record_data);
       return rc;
@@ -263,9 +251,8 @@ RC Table::modify_record(int value_num, const Value *values,vector<string>& attrs
   }
   memcpy(record_data + offset, null_map.data(), sizeof(int));
   record.set_data_owner(record_data, record_size);
-    
-  return rc;
 
+  return rc;
 }
 RC Table::make_record(int value_num, const Value *values, Record &record)
 {
@@ -286,10 +273,10 @@ RC Table::make_record(int value_num, const Value *values, Record &record)
   NullMap null_map(0);
   for (int i = 0; i < value_num && OB_SUCC(rc); i++) {
     const FieldMeta *field = table_meta_.field(i + normal_field_start_index);
-    const Value &    value = values[i];
+    const Value     &value = values[i];
     if (value.attr_type() == AttrType::NULLS) {
       // 如果是NULL类型，直接跳过
-      if(!field->nullable()) {
+      if (!field->nullable()) {
         LOG_WARN("Field %s does not allow NULL values", field->name());
         free(record_data);
         return RC::INVALID_ARGUMENT;
@@ -318,7 +305,7 @@ RC Table::make_record(int value_num, const Value *values, Record &record)
   Value null_value;
   null_value.set_int(null_map.bits());
   const FieldMeta *null_field = table_meta_.field(table_meta_.field_num() - 1);
-  rc = set_value_to_record(record_data, null_value, null_field);
+  rc                          = set_value_to_record(record_data, null_value, null_field);
   if (OB_FAIL(rc)) {
     LOG_WARN("failed to set null bitmap. table name:%s", table_meta_.name());
     free(record_data);
@@ -352,31 +339,122 @@ RC Table::get_chunk_scanner(ChunkFileScanner &scanner, Trx *trx, ReadWriteMode m
   return engine_->get_chunk_scanner(scanner, trx, mode);
 }
 
-RC Table::create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, const char *index_name,bool is_unique)
+RC Table::create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, const char *index_name, bool is_unique)
 {
-  return engine_->create_index(trx, field_metas, index_name,is_unique);
+  return engine_->create_index(trx, field_metas, index_name, is_unique);
 }
 
-RC Table::delete_record(const Record &record, vector<Value> &values)
-{
-  return engine_->delete_record(record,values);
-}
+RC Table::delete_record(const Record &record, vector<Value> &values) { return engine_->delete_record(record, values); }
 
-Index *Table::find_index(const char *index_name) const
-{
-  return engine_->find_index(index_name);
-}
-Index *Table::find_index_by_field(const char *field_name) const
-{
-  return engine_->find_index_by_field(field_name);
-}
+Index *Table::find_index(const char *index_name) const { return engine_->find_index(index_name); }
+Index *Table::find_index_by_field(const char *field_name) const { return engine_->find_index_by_field(field_name); }
 
-RC Table::sync()
-{
-  return engine_->sync();
-}
+RC Table::sync() { return engine_->sync(); }
 
 RC Table::record2values(const Record &record, vector<Value> &values)
 {
   return engine_->record_to_values(record, values);
+}
+
+RC Table::check_unique_index(vector<Record> &old_records, vector<Record> &new_records, int &nums)
+{
+  nums  = 0;
+  RC rc = RC::SUCCESS;
+  for (nums = 0; nums < old_records.size(); nums++) {
+    for (Index *index : engine_->get_indexes()) {
+      if (!index->index_meta().is_unique()) {
+        continue;
+      }
+      vector<Value> left_values;
+      rc = record2values(old_records[nums], left_values);
+      if (rc != RC::SUCCESS) {
+        abort();//不该发生
+        LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+        return rc;
+      }
+     
+      rc = index->delete_entry(old_records[nums].data(), &old_records[nums].rid(), left_values);
+      if (rc != RC::SUCCESS) {
+        abort();//不该发生
+        LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+        return rc;
+      }
+
+    }
+  }
+
+
+  for (nums=0;nums<old_records.size();nums++) {
+    for (Index *index : engine_->get_indexes()) {
+      if (!index->index_meta().is_unique()) {
+        continue;
+      }
+      vector<Value> right_values;
+      rc = record2values(new_records[nums], right_values);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+        return rc;
+      }
+      rc = index->insert_entry(new_records[nums].data(), &new_records[nums].rid(), right_values);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to insert index entry. rc=%s", strrc(rc));
+        return rc;
+      }
+
+    }
+  }
+  
+  
+  
+  return rc;
+}
+RC Table::rollback_unique_index(vector<Record> &old_records, vector<Record> &new_records, int nums) {
+  int i =0;
+  RC rc = RC::SUCCESS;
+  for (i = nums; i >=0; i--) {
+    for (Index *index : engine_->get_indexes()) {
+      if (!index->index_meta().is_unique()) {
+        continue;
+      }
+      vector<Value> right_values;
+      rc = record2values(new_records[i], right_values);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+        return rc;
+      }
+      rc = index->delete_entry(new_records[i].data(), &new_records[i].rid(), right_values);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+        return rc;
+      }
+
+    }
+  }
+  for (i=(int)old_records.size()-1;i>=0;i--) {
+    for (Index *index : engine_->get_indexes()) {
+      if (!index->index_meta().is_unique()) {
+        continue;
+      }
+      vector<Value> left_values;
+      rc = record2values(old_records[i], left_values);
+      if (rc != RC::SUCCESS) {
+        abort();//不该发生
+        LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+        return rc;
+      }
+     
+      rc = index->insert_entry(old_records[i].data(), &old_records[i].rid(), left_values);
+      if (rc != RC::SUCCESS) {
+        abort();//不该发生
+        LOG_WARN("failed to insert index entry. rc=%s", strrc(rc));
+        return rc;
+      }
+
+    }
+  }
+  if(rc != RC::SUCCESS) {
+    LOG_WARN("failed to rollback unique index. rc=%s", strrc(rc));
+    abort();
+  }
+  return rc;
 }
