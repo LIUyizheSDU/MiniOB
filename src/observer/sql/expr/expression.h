@@ -769,11 +769,18 @@ class RoundExpr : public Expression
 {
 public:
   RoundExpr(unique_ptr<Expression> child) : child_(std::move(child)) {}
+  RoundExpr(unique_ptr<Expression> child, unique_ptr<Expression> decimal_places) : child_(std::move(child)) {
+    ASSERT(decimal_places->type() == ExprType::VALUE, "decimal places expression must be a value expression");
+    Value tmp;
+    decimal_places->try_get_value(tmp);
+    ASSERT(tmp.attr_type() == AttrType::INTS, "decimal places expression must be an integer value");
+    num = tmp.get_int();
+  }
   virtual ~RoundExpr() = default;
 
   ExprType type() const override { return ExprType::ROUND; }
 
-  AttrType value_type() const override { return AttrType::INTS; }
+  AttrType value_type() const override { return AttrType::FLOATS; }
 
   unique_ptr<Expression> copy() const override
   {
@@ -792,8 +799,8 @@ public:
     if (value.attr_type() != AttrType::FLOATS) {
       return RC::INVALID_ARGUMENT;
     }
-    int rounded = std::round(value.get_float());
-    value.set_int(rounded);
+    float rounded = round_to_decimal(value.get_float(), num);
+    value.set_float(rounded);
     // if (value.is_null()) {
     //   return RC::SUCCESS;
     // }
@@ -810,13 +817,18 @@ public:
     if (value.attr_type() != AttrType::FLOATS) {
       return RC::INVALID_ARGUMENT;
     }
-    int rounded = std::round(value.get_float());
-    value.set_int(rounded);
+    float rounded = round_to_decimal(value.get_float(), num);
+    value.set_float(rounded);
     return RC::SUCCESS;
   }
 
 private:
+float round_to_decimal(float num, int decimal_places) const {
+    float factor = std::pow(10.0f, decimal_places);
+    return std::round(num * factor) / factor;
+}
   unique_ptr<Expression> child_;
+  int num = 0;
 };
 
 class DateFormatExpr : public Expression

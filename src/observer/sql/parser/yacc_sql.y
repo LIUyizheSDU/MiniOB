@@ -847,6 +847,10 @@ expression:
       $$ = new RoundExpr(std::unique_ptr<Expression>($3));
       $$->set_name(token_name(sql_string, &@$));
     } 
+     | ROUND LBRACE expression COMMA expression RBRACE {
+      $$ = new RoundExpr(std::unique_ptr<Expression>($3),std::unique_ptr<Expression>($5));
+      $$->set_name(token_name(sql_string, &@$));
+    } 
     | DATE_FORMAT LBRACE expression COMMA  expression RBRACE {
       $$ = new DateFormatExpr(std::unique_ptr<Expression>($3),std::unique_ptr<Expression>($5));
       $$->set_name(token_name(sql_string, &@$));
