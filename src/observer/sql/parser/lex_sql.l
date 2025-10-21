@@ -146,6 +146,8 @@ FORMAT                                  RETURN_TOKEN(FORMAT);
 PRIMARY                                 RETURN_TOKEN(PRIMARY);
 KEY                                     RETURN_TOKEN(KEY);
 ANALYZE                                 RETURN_TOKEN(ANALYZE);
+UNION                                   RETURN_TOKEN(UNION);
+ALL                                     RETURN_TOKEN(ALL);
 NOT{WHITE_SPACE}LIKE                    RETURN_TOKEN(NOT_LK);
 NOT                                     RETURN_TOKEN(NOT);
 IS{WHITE_SPACE}NOT                      RETURN_TOKEN(IS_NOT);

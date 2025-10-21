@@ -115,6 +115,16 @@ struct SelectSqlNode
   vector<pair<unique_ptr<Expression>, bool>> order_by;     ///< order by clause
 };
 
+
+
+
+struct UnionSqlNode
+{
+  vector<SelectSqlNode> select_nodes;  ///< select
+  vector<bool>       is_all;        ///< 是否是 union all
+};
+
+
 /**
  * @brief 算术表达式计算的语法树
  * @ingroup SQLParser
@@ -326,6 +336,7 @@ enum SqlCommandFlag
   SCF_EXIT,
   SCF_EXPLAIN,
   SCF_SELECT_EXPR,
+  SCF_UNION,
   SCF_SET_VARIABLE,  ///< 设置变量
 };
 /**
