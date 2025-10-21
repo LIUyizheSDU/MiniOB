@@ -169,13 +169,13 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
       trx_id_, table->table_id(), record.rid().to_string().c_str(), record.len(), strrc(rc));
 
   operations_.push_back(Operation(Operation::Type::DELETE, table, record.rid()));
-  // for(Index* idx: table->engine()->get_indexes())
-  // {
-  //   rc = idx->delete_entry(record.data(),&record.rid(), values);
-  //   if(OB_FAIL(rc)) {
-  //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-  //   }
-  // }
+  for(Index* idx: table->engine()->get_indexes())
+  {
+    rc = idx->delete_entry(record.data(),&record.rid(), values);
+    if(OB_FAIL(rc)) {
+      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+    }
+  }
 
   return RC::SUCCESS;
 }
