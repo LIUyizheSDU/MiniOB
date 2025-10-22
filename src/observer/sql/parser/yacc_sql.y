@@ -678,11 +678,18 @@ update_stmt:      /*  update 语句的语法解析树*/
 union_stmt:
       select_stmt union_op select_stmt 
       {
-        
+        $$ = new ParsedSqlNode(SCF_UNION);
+        $$ -> select_nodes.push_back(std::move($1->selection));
+        $$ -> select_nodes.push_back(std::move($3->selection));
+        $$ -> is_all.push_back($2);
+        delete $1;
+        delete $3;
       }
       | union_stmt union_op select_stmt 
       {
-
+        $$ -> select_nodes.push_back(std::move($3->selection));
+        $$ -> is_all.push_back($2);
+        delete $3;
       }
 
 select_stmt:        /*  select 语句的语法解析树*/

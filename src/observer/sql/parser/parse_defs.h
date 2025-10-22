@@ -361,6 +361,7 @@ public:
   DescTableSqlNode    desc_table;
   LoadDataSqlNode     load_data;
   ExplainSqlNode      explain;
+  UnionSqlNode        union_node;
   SetVariableSqlNode  set_variable;
   SetValueSqlNode     set_value;  ///< 设置变量的值
   

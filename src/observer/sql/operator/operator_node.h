@@ -39,6 +39,7 @@ enum class OpType
   LOGICALANALYZE,
   LOGICALEXPLAIN,
   LOGICALFUNCTION,
+  LOGICALUNION,
   // Separation of logical and physical operators
   LOGICALPHYSICALDELIMITER,
 
@@ -61,6 +62,7 @@ enum class OpType
   ANALYZE,
   FILTER,
   FUNCTION,
+  UNION
   SCALARGROUPBY,
 };
 

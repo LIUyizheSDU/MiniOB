@@ -49,6 +49,8 @@ See the Mulan PSL v2 for more details. */
 #include "sql/optimizer/physical_plan_generator.h"
 #include "sql/operator/order_by_logical_operator.h"
 #include "sql/operator/order_by_physical_operator.h"
+#include "sql/operator/union_logical_operator.h"
+#include "sql/operator/union_physical_operator.h"
 #include "physical_plan_generator.h"
 
 using namespace std;
@@ -72,6 +74,10 @@ RC PhysicalPlanGenerator::create(LogicalOperator &logical_operator, unique_ptr<P
 
     case LogicalOperatorType::PROJECTION: {
       return create_plan(static_cast<ProjectLogicalOperator &>(logical_operator), oper, session);
+    } break;
+
+    case LogicalOperatorType::UNION: {
+      return create_plan(static_cast<UnionLogicalOperator &>(logical_operator), oper, session);
     } break;
 
     case LogicalOperatorType::FUNCTION: {
@@ -324,6 +330,35 @@ RC PhysicalPlanGenerator::create_plan(ProjectLogicalOperator &project_oper, uniq
   LOG_TRACE("create a project physical operator");
   return rc;
 }
+
+RC PhysicalPlanGenerator::create_plan(UnionLogicalOperator &union_oper, unique_ptr<PhysicalOperator> &oper, Session* session)
+{
+  vector<unique_ptr<LogicalOperator>> &child_opers = union_oper.children();
+
+  vector<unique_ptr<PhysicalOperator>> child_phy_opers(union_oper.children().size());
+
+  RC rc = RC::SUCCESS;
+
+  for (size_t i = 0; i < child_opers.size(); ++i) {
+    auto& child_oper = child_opers[i];
+    rc = create(*child_oper, child_phy_opers[i], session);
+    if (OB_FAIL(rc)) {
+      LOG_WARN("failed to create union logical operator's child physical operator. rc=%s", strrc(rc));
+      return rc;
+    }
+  }
+
+  auto union_operator = make_unique<UnionPhysicalOperator>(std::move(union_oper.is_all()));
+  for (auto& child_phy_oper : child_phy_opers) {
+    union_operator->add_child(std::move(child_phy_oper));
+  }
+
+  oper = std::move(union_operator);
+  return rc;
+}
+
+  
+
 
 RC PhysicalPlanGenerator::create_plan(FunctionLogicalOperator &func_oper, unique_ptr<PhysicalOperator> &oper, Session* session)
 {
