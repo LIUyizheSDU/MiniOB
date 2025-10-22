@@ -51,6 +51,6 @@ private:
   Tuple* tuple_;
   vector<bool> is_all_;
   unordered_set<string> hmap_;
-  int last_not_all_index_ = -1;
+  int last_not_all_index_ = -2; //
   int now_child_index_ = 0;
 };

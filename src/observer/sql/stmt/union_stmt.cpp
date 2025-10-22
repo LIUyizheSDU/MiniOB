@@ -44,7 +44,17 @@ RC UnionStmt::create(Db *db, UnionSqlNode &union_sql, Stmt *&stmt)
       }
       select_stmts.push_back(select_stmt);
     }
-    
+    int num = -1;
+    for(Stmt* s : select_stmts) {
+      SelectStmt* select_stmt = static_cast<SelectStmt*>(s);
+      if(num == -1 || num == select_stmt->query_expressions().size()) {
+        num = select_stmt->query_expressions().size();
+      } else {
+        LOG_WARN("union stmt create failed. different select stmt has different number of expressions");
+        return RC::INVALID_ARGUMENT;
+      }
+
+    }
     is_all = union_sql.is_all;
 
     UnionStmt* union_stmt = new UnionStmt(std::move(select_stmts), std::move(is_all));

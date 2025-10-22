@@ -31,6 +31,7 @@ class GroupByLogicalOperator;
 class UpdateLogicalOperator;
 class OrderByLogicalOperator;
 class FunctionLogicalOperator;
+class UnionLogicalOperator;
 /**
  * @brief 物理计划生成器
  * @ingroup PhysicalOperator

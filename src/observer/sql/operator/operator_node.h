@@ -62,7 +62,7 @@ enum class OpType
   ANALYZE,
   FILTER,
   FUNCTION,
-  UNION
+  UNION,
   SCALARGROUPBY,
 };
 
