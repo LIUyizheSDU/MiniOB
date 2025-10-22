@@ -29,6 +29,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/operator/table_get_logical_operator.h"
 #include "sql/operator/group_by_logical_operator.h"
 #include "sql/operator/order_by_logical_operator.h"
+#include "sql/operator/union_logical_operator.h"
 #include "sql/stmt/calc_stmt.h"
 #include "sql/stmt/delete_stmt.h"
 #include "sql/stmt/explain_stmt.h"
@@ -37,6 +38,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/stmt/select_stmt.h"
 #include "sql/stmt/stmt.h"
 #include "sql/stmt/update_stmt.h"
+#include "sql/stmt/union_stmt.h"
 
 
 #include "sql/expr/expression_iterator.h"
@@ -59,6 +61,11 @@ RC LogicalPlanGenerator::create(Stmt *stmt, unique_ptr<LogicalOperator> &logical
       SelectStmt *select_stmt = static_cast<SelectStmt *>(stmt);
 
       rc = create_plan(select_stmt, logical_operator);
+    } break;
+
+    case StmtType::UNION: {
+      UnionStmt *union_stmt = static_cast<UnionStmt *>(stmt);
+      rc = create_plan(union_stmt, logical_operator);
     } break;
 
     case StmtType::INSERT: {
@@ -91,6 +98,25 @@ RC LogicalPlanGenerator::create(Stmt *stmt, unique_ptr<LogicalOperator> &logical
 RC LogicalPlanGenerator::create_plan(CalcStmt *calc_stmt, unique_ptr<LogicalOperator> &logical_operator)
 {
   logical_operator.reset(new CalcLogicalOperator(std::move(calc_stmt->expressions())));
+  return RC::SUCCESS;
+}
+
+RC LogicalPlanGenerator::create_plan(UnionStmt *union_stmt, unique_ptr<LogicalOperator> &logical_operator)
+{
+  auto oper = make_unique<UnionLogicalOperator>(union_stmt->is_all());
+  // vector<unique_ptr<LogicalOperator>> child_logical_operators;
+  for(auto select_stmt : union_stmt->select_stmts()) {
+    unique_ptr<LogicalOperator> child_logical_operator;
+    RC rc = create_plan(static_cast<SelectStmt*>(select_stmt), child_logical_operator);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to create select logical plan for union. rc=%s", strrc(rc));
+      return rc;
+    }
+    oper->add_child(std::move(child_logical_operator));
+    
+  }
+  
+  logical_operator = std::move(oper);
   return RC::SUCCESS;
 }
 

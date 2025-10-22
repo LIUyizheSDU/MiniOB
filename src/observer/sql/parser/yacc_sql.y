@@ -142,6 +142,8 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         LENGTH
         ROUND
         DATE_FORMAT
+        UNION
+        ALL
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -153,6 +155,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   RelAttrSqlNode *                           rel_attr;
   vector<AttrInfoSqlNode> *                  attr_infos;
   AttrInfoSqlNode *                          attr_info;
+
   Expression *                               expression;
   vector<unique_ptr<Expression>> *           expression_list;
   vector<Value> *                            value_list;
@@ -169,6 +172,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
   float                                      floats;
   bool                                       is_unique;
   bool                                       is_nullable;
+  bool                                       is_union_all;
   vector<pair<unique_ptr<Expression>,bool>> *                order_by; 
 
 }
@@ -200,6 +204,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <attr_infos>          attr_def_list
 %type <attr_info>           attr_def
 %type <is_nullable>         nullable
+%type <is_union_all>        union_op
 %type <value_list>          value_list
 %type <condition_list>      where
 %type <order_by>            odlist
@@ -221,6 +226,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <expression_list>     group_by
 %type <sql_node>            calc_stmt
 %type <sql_node>            select_stmt
+%type <sql_node>            union_stmt
 %type <sql_node>            insert_stmt
 %type <sql_node>            update_stmt
 %type <sql_node>            delete_stmt
@@ -246,7 +252,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <sql_node>            commands
 
 %nonassoc '<' '>' '=' LE GE NE EQ LT GT LK NOT_LK IS IS_NOT IN NOT_IN EXISTS NOT_EXISTS AS
-%left '+' '-'
+%left '+' '-' 
 %left '*' '/'
 %right UMINUS
 
@@ -281,6 +287,7 @@ command_wrapper:
   | set_variable_stmt
   | help_stmt
   | exit_stmt
+  | union_stmt
     ; 
 
 exit_stmt:      
@@ -365,7 +372,15 @@ unique_arg:
       {
         $$ = true;
       }
-
+union_op:
+      UNION ALL
+      {
+        $$ = true;
+      }
+      | UNION
+      {
+        $$ = false;
+      }
 
 drop_index_stmt:      /*drop index 语句的语法解析树*/
     DROP INDEX ID ON ID
@@ -660,6 +675,8 @@ update_stmt:      /*  update 语句的语法解析树*/
       }
     }
     ;
+
+
 select_stmt:        /*  select 语句的语法解析树*/
         SELECT expression_list FROM alias_rel_list join_list COMMA alias_rel_list where group_by having_list order_by_list
     {
@@ -764,6 +781,25 @@ select_stmt:        /*  select 语句的语法解析树*/
       }
     }
     ;
+
+
+union_stmt:
+      select_stmt union_op select_stmt 
+      {
+        $$ = new ParsedSqlNode(SCF_UNION);
+        $$ -> union_node.select_nodes.push_back(std::move($1->selection));
+        $$ -> union_node.select_nodes.push_back(std::move($3->selection));
+        $$ -> union_node.is_all.push_back($2);
+        delete $1;
+        delete $3;
+      }
+      | union_stmt union_op select_stmt 
+      {
+        $$ -> union_node.select_nodes.push_back(std::move($3->selection));
+        $$ -> union_node.is_all.push_back($2);
+        delete $3;
+      }
+
 
 order_by_list:
     /* empty */
