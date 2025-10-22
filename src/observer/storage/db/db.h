@@ -107,6 +107,8 @@ public:
 
   string path() const { return path_; }
 
+  const unordered_map<string, Table *> &opened_tables() const { return opened_tables_; }
+
   oceanbase::ObLsm *lsm() { return lsm_; }
 
 private:

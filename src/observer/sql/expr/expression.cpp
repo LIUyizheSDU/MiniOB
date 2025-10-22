@@ -1020,7 +1020,12 @@ string DateFormatExpr::process_format(int date, const string &format) const
           ret += to_string(year);
           break;
         case 'y':  // 两位年份
-          ret += to_string(year % 100);
+          
+          if(to_string(year % 100).length()==1) {
+            ret = ret+"0"+ to_string(year % 100);
+          } else {
+            ret += to_string(year % 100);
+          }
           break;
         case 'm':  // 两位月份
           ret += (month < 10 ? "0" : "") + to_string(month);

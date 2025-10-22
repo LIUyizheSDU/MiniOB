@@ -294,6 +294,21 @@ struct ErrorSqlNode
   int    line;
   int    column;
 };
+enum ALTER_TYPE
+{
+  ADD_COLUMN,
+  DROP_COLUMN,
+  RENAME_TABLE,
+  CHANGE_COLUMN
+};
+struct AlterTableSqlNode
+{
+  ALTER_TYPE           alter_type;
+  string               table_name;
+  string               old_attr_name;  ///< 用于删除或修改列
+  string               new_table_name; ///< 用于重命名表
+  AttrInfoSqlNode      attr_info;       ///< 用于添加或修改列
+};
 
 struct SetValueSqlNode
 {
@@ -321,6 +336,7 @@ enum SqlCommandFlag
   SCF_DELETE,
   SCF_CREATE_TABLE,
   SCF_DROP_TABLE,
+  SCF_ALTER_TABLE,
   SCF_ANALYZE_TABLE,
   SCF_CREATE_INDEX,
   SCF_DROP_INDEX,
@@ -361,10 +377,10 @@ public:
   DescTableSqlNode    desc_table;
   LoadDataSqlNode     load_data;
   ExplainSqlNode      explain;
-  UnionSqlNode        union_node;
   SetVariableSqlNode  set_variable;
   SetValueSqlNode     set_value;  ///< 设置变量的值
-  
+  UnionSqlNode        union_node; ///< union 语句
+  AlterTableSqlNode   alter_table; ///< alter table 语句
 
 public:
   ParsedSqlNode();
