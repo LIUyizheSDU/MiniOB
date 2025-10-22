@@ -105,7 +105,7 @@ RC AlterTableExecutor::handle_add_column(SQLStageEvent *sql_event) {
   Session *session = sql_event->session_event()->session();
   Db* db = session->get_current_db();
   string old_table_name = alter_table_stmt->table_name();
-  string new_table_name = "tmp_"+old_table_name;
+  string new_table_name = "tmp_"+to_string(random()) + "_" + old_table_name;
   string base_dir = db->path();
   string table_file_path = table_meta_file(base_dir.c_str(), old_table_name.c_str());
   string table_data_file_path = table_data_file(base_dir.c_str(), old_table_name.c_str());
@@ -113,7 +113,7 @@ RC AlterTableExecutor::handle_add_column(SQLStageEvent *sql_event) {
   Table* table = db->find_table(old_table_name.c_str());
   TableMeta& table_meta = const_cast<TableMeta&>(table->table_meta());
   int sys_field_num = table_meta.sys_field_num();
-
+  int32_t old_id = table_meta.table_id();
   vector<AttrInfoSqlNode> attr_nodes;
   for (int i = sys_field_num; i < table_meta.field_num()-1; i++) {
     AttrInfoSqlNode attr_node;
@@ -131,6 +131,7 @@ RC AlterTableExecutor::handle_add_column(SQLStageEvent *sql_event) {
   //StorageEngine storage_engine = table_meta.storage_engine();
   // 1. 创建新表
   db->create_table(new_table_name.c_str(), attr_nodes, primary_keys, storage_format);
+  db->sync();
   Table* new_table = db->find_table(new_table_name.c_str());
 
   // 创建索引
@@ -145,6 +146,7 @@ RC AlterTableExecutor::handle_add_column(SQLStageEvent *sql_event) {
     if (rc != RC::SUCCESS) {
       LOG_WARN("Failed to create index %s on table %s", index_meta->name(), new_table_name.c_str());
       db->drop_table(new_table_name.c_str());
+      db->sync();
       return rc;
     }
   }
@@ -167,24 +169,41 @@ RC AlterTableExecutor::handle_add_column(SQLStageEvent *sql_event) {
     rc = new_table->make_record(values.size(), values.data(), new_record);
     if (rc != RC::SUCCESS) {
       LOG_WARN("Failed to make record for table %s", new_table_name.c_str());
+      RC rc2 = scanner->close_scan();
+      if (rc2 != RC::SUCCESS) {
+        LOG_WARN("failed to close record scanner");
+      }
       delete scanner;
+
       db->drop_table(new_table_name.c_str());
+      db->sync();
       return rc;
     }
     rc = new_table->insert_record(new_record, values);
     if (rc != RC::SUCCESS) {
       LOG_WARN("Failed to insert record into table %s", new_table_name.c_str());
+      RC rc2 = scanner->close_scan();
+      if (rc2 != RC::SUCCESS) {
+        LOG_WARN("failed to close record scanner");
+      }
       delete scanner;
       db->drop_table(new_table_name.c_str());
+      db->sync();
       return rc;
     }
+  }
+  RC rc2 = scanner->close_scan();
+  if (rc2 != RC::SUCCESS) {
+    LOG_WARN("failed to close record scanner");
   }
   delete scanner;
 
   // 3. 删除旧表，重命名新表
   db->drop_table(old_table_name.c_str());
+  db->sync();
+  TableMeta& new_meta = const_cast<TableMeta&>(new_table->table_meta());
+  new_meta.set_table_id(old_id);
   rename_table(sql_event, new_table_name, old_table_name);
-
   return rc;
  }
 
@@ -201,7 +220,9 @@ RC AlterTableExecutor::handle_drop_column(SQLStageEvent *sql_event) {
   string table_data_file_path = table_data_file(base_dir.c_str(), old_table_name.c_str());
   string drop_attr_name = alter_table_stmt->old_attr_name();
   Table* table = db->find_table(old_table_name.c_str());
+  
   TableMeta& table_meta = const_cast<TableMeta&>(table->table_meta());
+  int32_t old_id = table_meta.table_id();
   int sys_field_num = table_meta.sys_field_num();
   vector<AttrInfoSqlNode> attr_nodes;
   for (int i = sys_field_num; i < table_meta.field_num()-1; i++) {
@@ -221,6 +242,7 @@ RC AlterTableExecutor::handle_drop_column(SQLStageEvent *sql_event) {
   //StorageEngine storage_engine = table_meta.storage_engine();
   // 1. 创建新表
   db->create_table(new_table_name.c_str(), attr_nodes, primary_keys, storage_format);
+  db->sync();
   Table* new_table = db->find_table(new_table_name.c_str());
   // 创建索引
   for (int i = 0; i < table_meta.index_num(); i++) {
@@ -240,6 +262,7 @@ RC AlterTableExecutor::handle_drop_column(SQLStageEvent *sql_event) {
     if (rc != RC::SUCCESS) {
       LOG_WARN("Failed to create index %s on table %s", index_meta->name(), new_table_name.c_str());
       db->drop_table(new_table_name.c_str());
+      db->sync();
       return rc;
     }
   }
@@ -266,21 +289,38 @@ RC AlterTableExecutor::handle_drop_column(SQLStageEvent *sql_event) {
     rc = new_table->make_record(new_values.size(), new_values.data(), new_record);
     if (rc != RC::SUCCESS) {
       LOG_WARN("Failed to make record for table %s", new_table_name.c_str());
+      RC rc2 = scanner->close_scan();
+      if (rc2 != RC::SUCCESS) {
+        LOG_WARN("failed to close record scanner");
+      }
       delete scanner;
       db->drop_table(new_table_name.c_str());
+      db->sync();
       return rc;
   }
     rc = new_table->insert_record(new_record, new_values);
     if (rc != RC::SUCCESS) {
       LOG_WARN("Failed to insert record into table %s", new_table_name.c_str());
+     RC rc2 = scanner->close_scan();
+      if (rc2 != RC::SUCCESS) {
+        LOG_WARN("failed to close record scanner");
+      }
       delete scanner;
       db->drop_table(new_table_name.c_str());
+      db->sync();
       return rc;
     }
+  }
+  RC rc2 = scanner->close_scan();
+  if (rc2 != RC::SUCCESS) {
+    LOG_WARN("failed to close record scanner");
   }
   delete scanner;
   // 3. 删除旧表，重命名新表
   db->drop_table(old_table_name.c_str());
+  db->sync();
+  TableMeta& new_meta = const_cast<TableMeta&>(new_table->table_meta());
+  new_meta.set_table_id(old_id);
   rename_table(sql_event, new_table_name, old_table_name);
 
   return rc;

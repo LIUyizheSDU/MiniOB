@@ -51,6 +51,7 @@ public:
 
 public:
   int32_t             table_id() const { return table_id_; }
+  void                set_table_id(int32_t table_id) { table_id_ = table_id; }
   const char         *name() const;
   const FieldMeta    *trx_field() const;
   const FieldMeta    *field(int index) const;

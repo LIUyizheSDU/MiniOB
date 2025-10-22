@@ -43,7 +43,8 @@ bool stmt_type_ddl(StmtType type)
     case StmtType::CREATE_TABLE:
     case StmtType::DROP_TABLE:
     case StmtType::DROP_INDEX:
-    case StmtType::CREATE_INDEX: {
+    case StmtType::CREATE_INDEX:
+    case StmtType::ALTER_TABLE: {
       return true;
     }
     default: {
