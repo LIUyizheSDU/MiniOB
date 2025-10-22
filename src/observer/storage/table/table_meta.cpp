@@ -46,6 +46,80 @@ void TableMeta::swap(TableMeta &other) noexcept
   std::swap(record_size_, other.record_size_);
 }
 
+RC TableMeta:: change_col_name(string old_attr_name, string new_attr_name, string base_dir)
+  {
+    bool found = false;
+    for (auto &field : fields_) {
+      if (field.name() == old_attr_name) {
+        field.set_name(new_attr_name);
+        found = true;
+        break;
+      }
+    }
+    for(auto &index : indexes_){
+      vector<string>& field_names = const_cast<vector<string>&>(index.field_names());
+      for (auto &field_name : field_names) {
+        if (field_name == old_attr_name) {
+          field_name = new_attr_name;
+        }
+      }
+    }
+    if (!found) {
+      LOG_ERROR("Column %s not found in table %s", old_attr_name.c_str(), name_.c_str());
+      return RC::SCHEMA_FIELD_NOT_EXIST;
+    }
+
+    fstream fs;
+    string meta_path = table_meta_file(base_dir.c_str(), name_.c_str());
+    fs.open(meta_path, ios_base::out | ios_base::binary);
+    if (!fs.is_open()) {
+      LOG_ERROR("Failed to open file for write. file name=%s, errmsg=%s", meta_path.c_str(), strerror(errno));
+      return RC::IOERR_OPEN;
+    }
+    // 记录元数据到文件中
+    serialize(fs);
+    fs.close();
+
+    return RC::SUCCESS;
+  }
+
+RC TableMeta:: rename(string old_name, string new_name, string base_dir)
+  {
+    name_ = new_name;
+    fstream fs;
+    string old_meta_path = table_meta_file(base_dir.c_str(), old_name.c_str());
+    string new_meta_path = table_meta_file(base_dir.c_str(), new_name.c_str());
+    string old_data_path = table_data_file(base_dir.c_str(), old_name.c_str());
+    string new_data_path = table_data_file(base_dir.c_str(), new_name.c_str());
+
+    fs.open(old_meta_path, ios_base::out | ios_base::binary);
+    if (!fs.is_open()) {
+      LOG_ERROR("Failed to open file for write. file name=%s, errmsg=%s", old_meta_path.c_str(), strerror(errno));
+      return RC::IOERR_OPEN;
+    }
+    // 记录元数据到文件中
+    serialize(fs);
+    //重命名为new_name
+    fs.close();
+    if (std::rename(old_meta_path.c_str(), new_meta_path.c_str()) != 0) {
+      LOG_ERROR("Failed to rename meta file from %s to %s, error: %s", old_meta_path.c_str(), new_meta_path.c_str(), strerror(errno));
+      return RC::IOERR_ACCESS;
+    }
+    if (std::rename(old_data_path.c_str(), new_data_path.c_str()) != 0) {
+      LOG_ERROR("Failed to rename data file from %s to %s, error: %s", old_data_path.c_str(), new_data_path.c_str(), strerror(errno));
+      return RC::IOERR_ACCESS;
+    }
+    for (auto &index : indexes_) {
+      string old_index_file = table_index_file(base_dir.c_str(), old_name.c_str(), index.name());
+      string new_index_file = table_index_file(base_dir.c_str(), new_name.c_str(), index.name());
+      if (std::rename(old_index_file.c_str(), new_index_file.c_str()) != 0) {
+        LOG_ERROR("Failed to rename index file from %s to %s, error: %s", old_index_file.c_str(), new_index_file.c_str(), strerror(errno));
+        return RC::IOERR_ACCESS;
+      }
+    }
+    return RC::SUCCESS;
+  }
+
 RC TableMeta::init(int32_t table_id, const char *name, const vector<FieldMeta> *trx_fields,
                    span<const AttrInfoSqlNode> attributes, const vector<string> &primary_keys, StorageFormat storage_format,
                    StorageEngine storage_engine)

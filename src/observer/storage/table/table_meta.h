@@ -20,6 +20,9 @@ See the Mulan PSL v2 for more details. */
 #include "common/lang/span.h"
 #include "storage/field/field_meta.h"
 #include "storage/index/index_meta.h"
+#include "fstream"
+#include "storage/common/meta_util.h"
+#include <filesystem>
 
 /**
  * @brief 表元数据
@@ -41,6 +44,11 @@ public:
 
   RC add_index(const IndexMeta &index);
 
+  RC rename(string old_name, string new_name, string base_dir);
+
+  RC change_col_name(string old_attr_name, string new_attr_name, string base_dir);
+
+
 public:
   int32_t             table_id() const { return table_id_; }
   const char         *name() const;
@@ -59,7 +67,7 @@ public:
   const IndexMeta *index(const char *name) const;
   const IndexMeta *find_index_by_field(const char *field) const;
   const IndexMeta *index(int i) const;
-  RC drop_index(const char *index_name);
+  RC               drop_index(const char *index_name);
   int              index_num() const;
 
   const vector<string> &primary_keys() const { return primary_keys_; }

@@ -43,6 +43,7 @@ public:
   bool        visible() const;
   int         field_id() const;
   bool        nullable() const;
+  void        set_name(string new_name);
 
 public:
   void desc(ostream &os) const;

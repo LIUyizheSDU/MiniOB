@@ -144,6 +144,11 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         DATE_FORMAT
         UNION
         ALL
+        ALTER
+        COLUMN
+        ADD
+        CHANGE
+        RENAME
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -236,6 +241,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <sql_node>            show_tables_stmt
 %type <sql_node>            desc_table_stmt
 %type <sql_node>            create_index_stmt
+%type <sql_node>            alter_stmt
 %type <sql_node>            drop_index_stmt
 %type <sql_node>            sync_stmt
 %type <sql_node>            begin_stmt
@@ -288,6 +294,7 @@ command_wrapper:
   | help_stmt
   | exit_stmt
   | union_stmt
+  | alter_stmt
     ; 
 
 exit_stmt:      
@@ -390,6 +397,43 @@ drop_index_stmt:      /*drop index 语句的语法解析树*/
       $$->drop_index.relation_name = $5;
     }
     ;
+alter_stmt:
+    ALTER TABLE ID ADD COLUMN attr_def 
+    {
+      $$ = new ParsedSqlNode(SCF_ALTER_TABLE);
+      $$ -> alter_table.alter_type = ALTER_TYPE::ADD_COLUMN;
+      $$ -> alter_table.table_name = $3;
+      $$ -> alter_table.attr_info = *($6);
+      delete $6;
+
+    }
+    | ALTER TABLE ID DROP COLUMN ID
+    {
+      $$ = new ParsedSqlNode(SCF_ALTER_TABLE);
+      $$ -> alter_table.alter_type = ALTER_TYPE::DROP_COLUMN;
+      $$ -> alter_table.table_name = $3;
+      $$ -> alter_table.old_attr_name = $6;
+    }
+    | ALTER TABLE ID CHANGE COLUMN ID attr_def
+    {
+      $$ = new ParsedSqlNode(SCF_ALTER_TABLE);
+      $$ -> alter_table.alter_type = ALTER_TYPE::CHANGE_COLUMN;
+      $$ -> alter_table.table_name = $3;
+      $$ -> alter_table.old_attr_name = $6;
+      $$ -> alter_table.attr_info = *($7);
+      delete $7;
+
+    }
+    | ALTER TABLE ID RENAME ID 
+    {
+      $$ = new ParsedSqlNode(SCF_ALTER_TABLE);
+      $$ -> alter_table.alter_type = ALTER_TYPE::RENAME_TABLE;
+      $$ -> alter_table.table_name = $3;
+      $$ -> alter_table.new_table_name = $5;
+    }
+
+
+
 create_table_stmt:    /*create table 语句的语法解析树*/
     CREATE TABLE ID LBRACE attr_def attr_def_list primary_key RBRACE storage_format
     {
