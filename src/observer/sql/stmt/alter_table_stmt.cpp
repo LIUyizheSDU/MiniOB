@@ -53,7 +53,7 @@ RC AlterTableStmt::create(Db *db, const AlterTableSqlNode &alter_table, Stmt *&s
     }
   } else if (alter_table.alter_type == RENAME_TABLE) {
     Table *new_table = db->find_table(alter_table.new_table_name.c_str());
-    if (nullptr != new_table) {
+    if (nullptr != new_table && new_table != table) {
       LOG_WARN("Table %s already exists", alter_table.new_table_name.c_str());
       return RC::SCHEMA_TABLE_EXIST;
     }
