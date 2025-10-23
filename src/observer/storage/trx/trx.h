@@ -61,6 +61,10 @@ public:
       : type_(type), table_(table), page_num_(rid.page_num), slot_num_(rid.slot_num)
   {}
 
+  Operation(Type type, Table *table, const RID &rid, Record &old_record, Record &updated_record)
+      : type_(type), table_(table),page_num_(rid.page_num), slot_num_(rid.slot_num), old_record_(old_record), updated_record_(updated_record)
+  {}
+
   Type    type() const { return type_; }
   int32_t table_id() const { return table_->table_id(); }
   Table  *table() const { return table_; }
@@ -74,6 +78,8 @@ private:
   Table  *table_ = nullptr;
   PageNum page_num_;  // TODO use RID instead of page num and slot num
   SlotNum slot_num_;
+  Record old_record_{};
+  Record updated_record_{};
 };
 
 class OperationHasher

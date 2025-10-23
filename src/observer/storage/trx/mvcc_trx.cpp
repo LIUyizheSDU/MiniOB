@@ -210,7 +210,8 @@ RC MvccTrx::update_record(
   Field begin_field;
   Field end_field;
   trx_fields(table, begin_field, end_field);
-
+  begin_field.set_int(new_record, -trx_id_);
+  end_field.set_int(new_record, trx_kit_.max_trx_id());
   // for (Index *idx : table->engine()->get_indexes()) {
   //   rc = idx->delete_entry(old_record.data(), &old_record.rid(), left_values);
   //   if (OB_FAIL(rc)) {
@@ -235,11 +236,11 @@ RC MvccTrx::update_record(
     LOG_WARN("failed to insert new record. rc=%s", strrc(rc));
     return rc;
   }
-  rc = log_handler_.insert_record(trx_id_, table, new_record.rid());
-  ASSERT(rc == RC::SUCCESS, "failed to append update record log. trx id=%d, table id=%d, rid=%s, record len=%d, rc=%s",
-         trx_id_, table->table_id(), new_record.rid().to_string().c_str(), new_record.len(), strrc(rc));
+  // rc = log_handler_.insert_record(trx_id_, table, new_record.rid());
+  // ASSERT(rc == RC::SUCCESS, "failed to append update record log. trx id=%d, table id=%d, rid=%s, record len=%d, rc=%s",
+  //        trx_id_, table->table_id(), new_record.rid().to_string().c_str(), new_record.len(), strrc(rc));
 
-  operations_.push_back(Operation(Operation::Type::UPDATE, table, new_record.rid()));
+  operations_.push_back(Operation(Operation::Type::INSERT, table, new_record.rid(),old_record,new_record));
 
   return rc;
 }
@@ -386,7 +387,28 @@ RC MvccTrx::commit_with_trx_id(int32_t commit_xid)
         ASSERT(rc == RC::SUCCESS, "failed to get record while committing. rid=%s, rc=%s",
                rid.to_string().c_str(), strrc(rc));
       } break;
+       case Operation::Type::UPDATE: {
+        RID        rid   = RID(operation.page_num(), operation.slot_num());
+        Table *table = operation.table();
 
+        Field begin_xid_field, end_xid_field;
+        trx_fields(table, begin_xid_field, end_xid_field);
+
+        auto record_updater = [this, &begin_xid_field, commit_xid](Record &record) -> bool {
+          LOG_DEBUG("before commit update record. trx id=%d, begin xid=%d, commit xid=%d, lbt=%s",
+                   trx_id_, begin_xid_field.get_int(record), commit_xid, lbt());
+          ASSERT(begin_xid_field.get_int(record) == -trx_id_,
+                 "got an invalid record while committing. end xid=%d, this trx id=%d",
+                 begin_xid_field.get_int(record), trx_id_);
+
+          begin_xid_field.set_int(record, commit_xid);
+          return true;
+        };
+
+        rc = operation.table()->visit_record(rid, record_updater);
+        ASSERT(rc == RC::SUCCESS, "failed to get record while committing. rid=%s, rc=%s",
+               rid.to_string().c_str(), strrc(rc));
+      } break;
       default: {
         ASSERT(false, "unsupported operation. type=%d", static_cast<int>(operation.type()));
       }
