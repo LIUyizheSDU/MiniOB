@@ -344,6 +344,7 @@ RC Table::create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, c
   return engine_->create_index(trx, field_metas, index_name, is_unique);
 }
 
+
 RC Table::delete_record(const Record &record, vector<Value> &values) { return engine_->delete_record(record, values); }
 
 Index *Table::find_index(const char *index_name) const { return engine_->find_index(index_name); }

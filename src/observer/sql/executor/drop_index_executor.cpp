@@ -34,6 +34,10 @@ RC DropIndexExecutor::execute(SQLStageEvent *sql_event)
   const char *index_name = drop_index_stmt->index_name().c_str();
   const char *table_name = drop_index_stmt->table_name().c_str();
   RC rc = session->get_current_db()->drop_index(table_name, index_name);
+  if (rc == RC::SCHEMA_TABLE_NOT_EXIST) {
+    string new_index_name = "fulltext_" + string(drop_index_stmt->index_name());
+    rc = session->get_current_db()->drop_index(table_name, new_index_name.c_str());
+  }
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to drop index %s on table %s, rc=%d",
              index_name, table_name, rc);

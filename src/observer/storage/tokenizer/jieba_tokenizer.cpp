@@ -10,6 +10,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "storage/tokenizer/jieba_tokenizer.h"
 #include "common/utils/private_accessor.h"
+#include "unordered_set"
 
 IMPLEMENT_GET_PRIVATE_VAR(KeywordExtractor, cppjieba::KeywordExtractor, stopWords_, std::unordered_set<std::string>)
 
@@ -18,10 +19,16 @@ RC JiebaTokenizer::cut(std::string &text, std::vector<std::string> &tokens)
     // Implement Jieba tokenizer logic here
     jieba.Cut(text, tokens);
     // Remove stop words
+    std::unordered_set<std::string> stops;
     auto &stopWords_ = *GET_PRIVATE(cppjieba::KeywordExtractor, &jieba.extractor, KeywordExtractor, stopWords_);
+    for(auto it = stopWords_.begin(); it != stopWords_.end(); ++it) {
+        std::string tmp = *it;
+        tmp.pop_back();
+      stops.insert(tmp);
+    }
     tokens.erase(std::remove_if(tokens.begin(),
                         tokens.end(),
-                        [&stopWords_](const std::string &word) { return stopWords_.find(word) != stopWords_.end(); }),
+                        [&stops](const std::string &word) { return stops.find(word) != stops.end(); }),
         tokens.end());
     return RC::SUCCESS;
 }

@@ -12,6 +12,7 @@ See the Mulan PSL v2 for more details. */
 
 #include "storage/table/table_engine.h"
 #include "storage/index/index.h"
+#include "storage/index/full_text_index.h"
 #include "storage/record/record_manager.h"
 #include "storage/db/db.h"
 

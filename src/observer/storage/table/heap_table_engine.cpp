@@ -15,6 +15,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/common/meta_util.h"
 #include "storage/db/db.h"
 #include "heap_table_engine.h"
+#include "storage/index/full_text_index.h"
 
 
 HeapTableEngine::~HeapTableEngine()
@@ -177,50 +178,107 @@ RC HeapTableEngine::create_index(Trx *trx,const vector<const FieldMeta *> &field
     return rc;
   }
 
-  // 创建索引相关数据
-  BplusTreeIndex *index      = new BplusTreeIndex();
-  string          index_file = table_index_file(db_->path().c_str(), table_meta_->name(), index_name);
-
-  rc = index->create(table_, index_file.c_str(), new_index_meta, field_metas);
-  if (rc != RC::SUCCESS) {
-    delete index;
-    LOG_ERROR("Failed to create bplus tree index. file name=%s, rc=%d:%s", index_file.c_str(), rc, strrc(rc));
-    return rc;
-  }
-
-  // 遍历当前的所有数据，插入这个索引
-  RecordScanner *scanner = nullptr;
-  rc = get_record_scanner(scanner, trx, ReadWriteMode::READ_ONLY);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to create scanner while creating index. table=%s, index=%s, rc=%s", 
-             table_meta_->name(), index_name, strrc(rc));
-    return rc;
-  }
-
-  Record record;
-  while (OB_SUCC(rc = scanner->next(record))) {
-
-    vector<Value> values;
-    record_to_values(record, values);
-    rc = index->insert_entry(record.data(), &record.rid(), values);
-    if (rc != RC::SUCCESS) {
-      LOG_WARN("failed to insert record into index while creating index. table=%s, index=%s, rc=%s",
-               table_meta_->name(), index_name, strrc(rc));
-      return rc;
+  int name_len = strlen(index_name);
+  for (Index *index : indexes_) {
+    if (strncmp(index->index_meta().name(), index_name, name_len) == 0) {
+      LOG_WARN("Index already exists. table name=%s, index name=%s", table_meta_->name(), index_name);
+      return RC::INVALID_ARGUMENT;
     }
   }
-  if (RC::RECORD_EOF == rc) {
-    rc = RC::SUCCESS;
-  } else {
-    LOG_WARN("failed to insert record into index while creating index. table=%s, index=%s, rc=%s",
-             table_meta_->name(), index_name, strrc(rc));
-    return rc;
-  }
-  scanner->close_scan();
-  delete scanner;
-  LOG_INFO("inserted all records into new index. table=%s, index=%s", table_meta_->name(), index_name);
 
-  indexes_.push_back(index);
+  // TODO: 利用多态合为一段代码
+
+  if (name_len > 8 && index_name[0] == 'f' && index_name[1] == 'u' && index_name[2] == 'l' &&
+      index_name[3] == 'l' && index_name[4] == 't' && index_name[5] == 'e' &&
+      index_name[6] == 'x' && index_name[7] == 't') {
+    // fulltext index
+        FullTextIndex *fulltext_index = new FullTextIndex();
+        string         index_file     = table_index_file(db_->path().c_str(), table_meta_->name(), index_name);
+        rc = fulltext_index->create(table_, index_file.c_str(), new_index_meta, field_metas);
+        if (rc != RC::SUCCESS) {
+          delete fulltext_index;
+          LOG_ERROR("Failed to create fulltext index. file name=%s, rc=%d:%s", index_file.c_str(), rc, strrc(rc));
+          return rc;
+        }
+        RecordScanner *scanner = nullptr;
+        rc = get_record_scanner(scanner, trx, ReadWriteMode::READ_ONLY);
+        if (rc != RC::SUCCESS) {
+          LOG_WARN("failed to create scanner while creating fulltext index. table=%s, index=%s, rc=%s", 
+                  table_meta_->name(), index_name, strrc(rc));
+          return rc;
+        }
+        Record record;
+        while (OB_SUCC(rc = scanner->next(record))) {
+          vector<Value> values;
+          record_to_values(record, values);
+          rc = fulltext_index->insert_entry(record.data(), &record.rid(), values);
+          if (rc != RC::SUCCESS) {
+            LOG_WARN("failed to insert record into fulltext index while creating index. table=%s, index=%s, rc=%s",
+                    table_meta_->name(), index_name, strrc(rc));
+            return rc;
+          }
+        }
+        if (RC::RECORD_EOF == rc) {
+          rc = RC::SUCCESS;
+        } else {
+          LOG_WARN("failed to insert record into fulltext index while creating index. table=%s, index=%s, rc=%s",
+                  table_meta_->name(), index_name, strrc(rc));
+          return rc;
+        }
+        scanner->close_scan();
+        delete scanner;
+        LOG_INFO("inserted all records into new fulltext index. table=%s, index=%s", table_meta_->name(), index_name);
+        indexes_.push_back(fulltext_index);
+
+    
+  } else {
+       // 创建索引相关数据
+      BplusTreeIndex *index      = new BplusTreeIndex();
+      string          index_file = table_index_file(db_->path().c_str(), table_meta_->name(), index_name);
+
+      rc = index->create(table_, index_file.c_str(), new_index_meta, field_metas);
+      if (rc != RC::SUCCESS) {
+        delete index;
+        LOG_ERROR("Failed to create bplus tree index. file name=%s, rc=%d:%s", index_file.c_str(), rc, strrc(rc));
+        return rc;
+      }
+
+      // 遍历当前的所有数据，插入这个索引
+      RecordScanner *scanner = nullptr;
+      rc = get_record_scanner(scanner, trx, ReadWriteMode::READ_ONLY);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to create scanner while creating index. table=%s, index=%s, rc=%s", 
+                table_meta_->name(), index_name, strrc(rc));
+        return rc;
+      }
+
+      Record record;
+      while (OB_SUCC(rc = scanner->next(record))) {
+
+        vector<Value> values;
+        record_to_values(record, values);
+        rc = index->insert_entry(record.data(), &record.rid(), values);
+        if (rc != RC::SUCCESS) {
+          LOG_WARN("failed to insert record into index while creating index. table=%s, index=%s, rc=%s",
+                  table_meta_->name(), index_name, strrc(rc));
+          return rc;
+        }
+      }
+      if (RC::RECORD_EOF == rc) {
+        rc = RC::SUCCESS;
+      } else {
+        LOG_WARN("failed to insert record into index while creating index. table=%s, index=%s, rc=%s",
+                table_meta_->name(), index_name, strrc(rc));
+        return rc;
+      }
+      scanner->close_scan();
+      delete scanner;
+      LOG_INFO("inserted all records into new index. table=%s, index=%s", table_meta_->name(), index_name);
+
+      indexes_.push_back(index);
+  }
+
+ 
 
   /// 接下来将这个索引放到表的元数据中
   TableMeta new_table_meta(*table_meta_);
@@ -391,19 +449,47 @@ RC HeapTableEngine::open()
       return RC::INTERNAL;
     }
 
-    BplusTreeIndex *index      = new BplusTreeIndex();
-    string          index_file = table_index_file(db_->path().c_str(), table_meta_->name(), index_meta->name());
-
-    rc = index->open(table_, index_file.c_str(), *index_meta, field_metas);
-    if (rc != RC::SUCCESS) {
-      delete index;
-      LOG_ERROR("Failed to open index. table=%s, index=%s, file=%s, rc=%s",
-                table_meta_->name(), index_meta->name(), index_file.c_str(), strrc(rc));
-      // skip cleanup
-      //  do all cleanup action in destructive Table function.
-      return rc;
+    const char* idx_name = index_meta->name();
+    int len = strlen(idx_name);
+    bool found_fulltext_index = false;
+    if(len>8 && idx_name[0]=='f' && idx_name[1]=='u' && idx_name[2]=='l' && idx_name[3]=='l' &&
+       idx_name[4]=='t' && idx_name[5]=='e' && idx_name[6]=='x' && idx_name[7]=='t') {
+      // fulltext index
+      found_fulltext_index = true;
     }
-    indexes_.push_back(index);
+
+    if (found_fulltext_index) {
+      //continue; // fulltext index is not opened here
+      FullTextIndex *index      = new FullTextIndex();
+      string          index_file = table_index_file(db_->path().c_str(), table_meta_->name(), index_meta->name());
+      rc = index->open(table_, index_file.c_str(), *index_meta, field_metas);
+      if (rc != RC::SUCCESS) {
+        delete index;
+        LOG_ERROR("Failed to open index. table=%s, index=%s, file=%s, rc=%s",
+                  table_meta_->name(), index_meta->name(), index_file.c_str(), strrc(rc));
+        // skip cleanup
+        //  do all cleanup action in destructive Table function.
+        return rc;
+      }
+      indexes_.push_back(index);
+
+    } else {
+      BplusTreeIndex *index      = new BplusTreeIndex();
+      string          index_file = table_index_file(db_->path().c_str(), table_meta_->name(), index_meta->name());
+
+      rc = index->open(table_, index_file.c_str(), *index_meta, field_metas);
+      if (rc != RC::SUCCESS) {
+        delete index;
+        LOG_ERROR("Failed to open index. table=%s, index=%s, file=%s, rc=%s",
+                  table_meta_->name(), index_meta->name(), index_file.c_str(), strrc(rc));
+        // skip cleanup
+        //  do all cleanup action in destructive Table function.
+        return rc;
+      }
+      indexes_.push_back(index);
+      }
+
+    
   }
   return rc;
 }

@@ -180,6 +180,12 @@ struct AttrInfoSqlNode
   bool     is_nullable;  ///< 是否允许为NULL
 };
 
+struct TokenizeSqlNode
+{
+  string text;
+  string schema_name;
+};
+
 /**
  * @brief 描述一个create table语句
  * @ingroup SQLParser
@@ -299,7 +305,8 @@ enum ALTER_TYPE
   ADD_COLUMN,
   DROP_COLUMN,
   RENAME_TABLE,
-  CHANGE_COLUMN
+  CHANGE_COLUMN,
+  ADD_FULLTEXT_INDEX,
 };
 struct AlterTableSqlNode
 {
@@ -353,6 +360,7 @@ enum SqlCommandFlag
   SCF_EXPLAIN,
   SCF_SELECT_EXPR,
   SCF_UNION,
+  SCF_TOKENIZE,  ///< 分词语句
   SCF_SET_VARIABLE,  ///< 设置变量
 };
 /**
@@ -381,6 +389,7 @@ public:
   SetValueSqlNode     set_value;  ///< 设置变量的值
   UnionSqlNode        union_node; ///< union 语句
   AlterTableSqlNode   alter_table; ///< alter table 语句
+  TokenizeSqlNode    tokenize;    ///< tokenize 语句
 
 public:
   ParsedSqlNode();
