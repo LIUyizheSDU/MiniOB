@@ -16,10 +16,29 @@ See the Mulan PSL v2 for more details. */
 class JiebaTokenizer : public Tokenizer
 {
 public:
-  JiebaTokenizer()           = default;
-  ~JiebaTokenizer() override = default;
+  // 删除拷贝构造函数和赋值操作符
+  JiebaTokenizer(const JiebaTokenizer&) = delete;
+  JiebaTokenizer& operator=(const JiebaTokenizer&) = delete;
+  
+  // 获取单例实例的静态方法
+  static JiebaTokenizer* get_instance_ptr()
+  {
+    static JiebaTokenizer instance;
+    return &instance;
+  }
+  
   RC cut(std::string &text, std::vector<std::string> &tokens) override;
 
 private:
+  // 私有构造函数
+  JiebaTokenizer() 
+  {
+
+  }
+  
+  ~JiebaTokenizer() override = default;
+
+private:
   cppjieba::Jieba jieba;
+  std::unordered_set<std::string> stops;
 };

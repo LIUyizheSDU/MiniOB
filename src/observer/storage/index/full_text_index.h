@@ -47,7 +47,7 @@ public:
 private:
   bool                       inited_ = false;
   Table                     *table_  = nullptr;
-  std::shared_ptr<Tokenizer> tokenizer_;
+  Tokenizer*                 tokenizer_ = nullptr;
   Json::Value                root;
   string                    path;
 };

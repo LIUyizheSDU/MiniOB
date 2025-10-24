@@ -19,16 +19,22 @@ RC JiebaTokenizer::cut(std::string &text, std::vector<std::string> &tokens)
     // Implement Jieba tokenizer logic here
     jieba.Cut(text, tokens);
     // Remove stop words
-    std::unordered_set<std::string> stops;
-    auto &stopWords_ = *GET_PRIVATE(cppjieba::KeywordExtractor, &jieba.extractor, KeywordExtractor, stopWords_);
-    for(auto it = stopWords_.begin(); it != stopWords_.end(); ++it) {
+    if(stops.empty()) {
+      auto &stopWords_ = *GET_PRIVATE(cppjieba::KeywordExtractor, &jieba.extractor, KeywordExtractor, stopWords_);
+      for(auto it = stopWords_.begin(); it != stopWords_.end(); ++it) {
         std::string tmp = *it;
+        if(tmp.back()!='\r'){
+          stops = stopWords_;
+          break;
+        }
         tmp.pop_back();
-      stops.insert(tmp);
+        stops.insert(tmp);
+      }
     }
+    auto stopwords = stops;
     tokens.erase(std::remove_if(tokens.begin(),
                         tokens.end(),
-                        [&stops](const std::string &word) { return stops.find(word) != stops.end(); }),
+                        [&stopwords](const std::string &word) { return stopwords.find(word) != stopwords.end(); }),
         tokens.end());
     return RC::SUCCESS;
 }

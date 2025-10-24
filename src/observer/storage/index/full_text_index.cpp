@@ -156,7 +156,7 @@ RC FullTextIndex::insert_entry(const char *record, const RID *rid, vector<Value>
 {
     RC rc = RC::SUCCESS;
     if (tokenizer_ == nullptr) {
-        tokenizer_ = std::shared_ptr<Tokenizer>(new JiebaTokenizer());
+        tokenizer_ = JiebaTokenizer::get_instance_ptr();
     }
 
     for(size_t i = 0; i < field_metas_.size(); i++) {
@@ -224,7 +224,7 @@ RC FullTextIndex::delete_entry(const char *record, const RID *rid, vector<Value>
 {
     RC rc = RC::SUCCESS;
     if (tokenizer_ == nullptr) {
-        tokenizer_ = std::shared_ptr<Tokenizer>(new JiebaTokenizer());
+        tokenizer_ = JiebaTokenizer::get_instance_ptr();
     }
     for(size_t i = 0; i < field_metas_.size(); i++) {
       field_metas_[i] = table_->table_meta().field(index_meta_.field_names()[i].c_str());
@@ -304,7 +304,7 @@ RC FullTextIndex::calc_bm25_score(const std::string &text,  std::string &query, 
     std::hash<std::string> hf;
     std::string doc_id = std::to_string(hf(text));
      if (tokenizer_ == nullptr) {
-        tokenizer_ = std::shared_ptr<Tokenizer>(new JiebaTokenizer());
+        tokenizer_ = JiebaTokenizer::get_instance_ptr();
     }
     
     // 对查询进行分词

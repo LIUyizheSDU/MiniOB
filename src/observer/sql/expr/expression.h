@@ -896,15 +896,10 @@ class TokenizeExpr : public Expression
 {
 public:
   TokenizeExpr(string text) : text_(text) {
-    tokenizer = new JiebaTokenizer();
+          tokenizer = JiebaTokenizer::get_instance_ptr();
   }
   
-  virtual ~TokenizeExpr() {
-    if (tokenizer) {
-      delete tokenizer;
-      tokenizer = nullptr;
-    }
-  }
+  virtual ~TokenizeExpr() { }
 
   ExprType type() const override { return ExprType::TOKENIZE; }
 
