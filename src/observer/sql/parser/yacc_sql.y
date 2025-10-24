@@ -568,7 +568,7 @@ attr_def:
       $$->length = $4;
       if($$->type==AttrType::TEXT) {
         $$->type = AttrType::CHARS;
-        $$->length = 65535;
+        $$->length = 65400;
       }
       $$->is_nullable = $6;
     }
@@ -580,7 +580,7 @@ attr_def:
       $$->length = 4;
       if($$->type==AttrType::TEXT) {
         $$->type = AttrType::CHARS;
-        $$->length = 65535;
+        $$->length = 65400;
       }
       $$ -> is_nullable = $3;
     }
