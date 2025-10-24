@@ -37,5 +37,5 @@ private:
 
 private:
   cppjieba::Jieba jieba;
- // std::unordered_set<std::string> stops;
+  std::unordered_set<std::string> stops;
 };
