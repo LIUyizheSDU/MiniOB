@@ -22,7 +22,7 @@ JiebaTokenizer* JiebaTokenizer::get_instance_ptr()
   static JiebaTokenizer instance;
   int32_t mem_after = memtracer::allocated_memory();
   printf("Memory after init: %u bytes", mem_after);
-  exit(-2); //this is test for fisrt execute
+  // exit(-2); //this is test for fisrt execute
   return &instance;
 }
 
