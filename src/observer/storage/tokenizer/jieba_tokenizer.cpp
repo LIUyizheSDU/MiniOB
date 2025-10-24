@@ -30,7 +30,7 @@ RC JiebaTokenizer::cut(std::string &text, std::vector<std::string> &tokens)
 {
     // Implement Jieba tokenizer logic here
     jieba.Cut(text, tokens);
-    Remove stop words
+    // Remove stop words
     if(stops.empty()) {
       auto &stopWords_ = *GET_PRIVATE(cppjieba::KeywordExtractor, &jieba.extractor, KeywordExtractor, stopWords_);
       for(auto it = stopWords_.begin(); it != stopWords_.end(); ++it) {
