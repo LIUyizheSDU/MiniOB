@@ -17,11 +17,11 @@ IMPLEMENT_GET_PRIVATE_VAR(KeywordExtractor, cppjieba::KeywordExtractor, stopWord
 
 JiebaTokenizer* JiebaTokenizer::get_instance_ptr()
 {
-  int32_t mem_before = memtracer::allocated_memory();
-  printf("Memory before init: %u bytes", mem_before);
+  // int32_t mem_before = memtracer::allocated_memory();
+  // printf("Memory before init: %u bytes", mem_before);
   static JiebaTokenizer instance;
-  int32_t mem_after = memtracer::allocated_memory();
-  printf("Memory after init: %u bytes", mem_after);
+  // int32_t mem_after = memtracer::allocated_memory();
+  // printf("Memory after init: %u bytes", mem_after);
   // exit(-2); //this is test for fisrt execute
   return &instance;
 }

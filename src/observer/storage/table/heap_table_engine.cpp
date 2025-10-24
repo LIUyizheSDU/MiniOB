@@ -146,9 +146,23 @@ RC HeapTableEngine::record_to_values(const Record &record, vector<Value> &values
   for (int i = table_meta_->sys_field_num(); i < all_fields->size(); ++i) {
     const FieldMeta &field_meta = all_fields->at(i);
     Value value;
-    value.set_type(field_meta.type());
-    value.set_data(record.data() + field_meta.offset(), field_meta.len());
-    values.push_back(value);
+    if(field_meta.type() == AttrType::TEXTS) {
+      // 处理 TEXT 类型
+      TextData text_data;
+      memcpy(&text_data, record.data() + field_meta.offset(), sizeof(TextData));
+      RC rc = table_->load_text(&text_data);
+      if (rc != RC::SUCCESS) {
+        LOG_ERROR("Failed to load text data. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+        return rc;
+      }
+      value.set_type(AttrType::CHARS);
+      value.set_data(text_data.str, static_cast<int>(strlen(text_data.str)));
+      values.push_back(value);
+    } else {
+      value.set_type(field_meta.type());
+      value.set_data(record.data() + field_meta.offset(), field_meta.len());
+      values.push_back(value);
+    }
   }
   NullMap null_map(values.back().get_int());
   values.pop_back();  // Remove the null bitmap from the values
@@ -159,7 +173,9 @@ RC HeapTableEngine::record_to_values(const Record &record, vector<Value> &values
       values[i] = null_value;  // Set the value to NULL if it is marked as NULL in the bitmap
     }
   }
+  
   return RC::SUCCESS;
+  
 }
 
 RC HeapTableEngine::create_index(Trx *trx,const vector<const FieldMeta *> &field_metas, const char *index_name, bool is_unique)

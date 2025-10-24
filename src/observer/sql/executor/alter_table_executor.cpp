@@ -73,7 +73,7 @@ RC AlterTableExecutor::handle_add_fulltext_index(SQLStageEvent *sql_event) {
         return RC::SCHEMA_FIELD_NOT_EXIST;
     }
     field_metas.push_back(field_meta);
-    if (field_meta->type() != AttrType::TEXT && field_meta->type() != AttrType::CHARS) {
+    if (field_meta->type() != AttrType::TEXTS && field_meta->type() != AttrType::CHARS) {
         LOG_WARN("Fulltext index can only be created on TEXT or VARCHAR fields, but field %s is of type %d",
                  attr_name.c_str(), static_cast<int>(field_meta->type()));
         return RC::INVALID_ARGUMENT;

@@ -261,8 +261,8 @@ RC PlainCommunicator::write_result_internal(SessionEvent *event, bool &need_disc
   if (OB_FAIL(rc)) {
     if(rc==RC::SUBQUERY_INVALID_ROW_NUM || rc==RC::MULTI_COLUMN_SUBQUERY) {
       need_disconnect=false;
+    } 
     return rc;
-    }
   }
 
   if (cell_num == 0) {

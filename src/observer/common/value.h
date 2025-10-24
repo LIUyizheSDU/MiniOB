@@ -36,6 +36,7 @@ public:
   friend class CharType;
   friend class VectorType;
   friend class DateType;
+  friend class TextType;
 
   Value() = default;
 
@@ -92,6 +93,7 @@ public:
   void set_value(const Value &value);
   void set_boolean(bool val);
   void set_date(const char *data, int length);
+  void set_text(const char *s, int len, bool give_ownership = false);
   void set_null() { this->attr_type_ = AttrType::NULLS; this->length_ = sizeof(int);this->value_.int_value_ = 0; }
 
   string to_string() const;
@@ -112,6 +114,18 @@ public:
   float  get_float() const;
   string get_string() const;
   bool   get_boolean() const;
+  int data_length() const
+  {
+    if (attr_type_ == AttrType::CHARS) {
+      return length_ + 1;
+    } else if (attr_type_ == AttrType::TEXTS) {
+      return static_cast<int>(TextData::field_size);  // 只复制前两项成员
+    } else if (attr_type_ == AttrType::VECTORS) {
+      return static_cast<int>(VectorData::field_size);  // 只复制前两项成员
+    } else {
+      return length_;  // null 返回 4
+    }
+  }
 
 public:
   void set_int(int val);
@@ -129,6 +143,7 @@ private:
     float   float_value_;
     bool    bool_value_;
     char   *pointer_value_;
+    TextData       text_value_;
   } value_ = {.int_value_ = 0};
 
   /// 是否申请并占有内存, 目前对于 CHARS 类型 own_data_ 为true, 其余类型 own_data_ 为false

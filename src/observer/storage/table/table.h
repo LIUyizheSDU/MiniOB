@@ -124,6 +124,10 @@ public:
 
   RC check_unique_index(vector<Record> &old_records,vector<Record> &new_records,int& nums);
   RC rollback_unique_index(vector<Record> &old_records,vector<Record> &new_records,int nums);
+  RC dump_text(TextData *data) const;
+  RC load_text(TextData *data) const;
+  string text_data_file() const;
+  string vector_data_file() const;
 
 public:
   int32_t     table_id() const { return table_meta_.table_id(); }
@@ -149,6 +153,7 @@ public:
 private:
   Db       *db_ = nullptr;
   TableMeta table_meta_;
+  string   base_dir_;
   // DiskBufferPool    *data_buffer_pool_ = nullptr;  /// 数据文件关联的buffer pool
   // RecordFileHandler *record_handler_   = nullptr;  /// 记录操作
   // vector<Index *>    indexes_;

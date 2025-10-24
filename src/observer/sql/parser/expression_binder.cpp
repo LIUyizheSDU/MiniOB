@@ -285,7 +285,7 @@ RC ExpressionBinder::bind_match_expression(
     return RC::SUCCESS;
   }
 
-  auto match_expr = static_cast<MatchExpr *>(expr.get());
+  MatchExpr * match_expr = static_cast<MatchExpr *>(expr.get());
 
   vector<unique_ptr<Expression>> child_bound_expressions;
   unique_ptr<Expression>        &child_expr = match_expr->child();
@@ -302,10 +302,12 @@ RC ExpressionBinder::bind_match_expression(
 
   unique_ptr<Expression> &child = child_bound_expressions[0];
   if (child.get() == child_expr.get()) {
-    return RC::SUCCESS;
+   // return RC::SUCCESS;
+  } else {
+    child_expr.reset(child.release());
   }
-
-  child_expr.reset(child.release());
+  // todo else
+  
 
   if(child_expr->type() != ExprType::FIELD) {
     LOG_WARN("match expression child must be a field expression");
@@ -453,7 +455,6 @@ RC ExpressionBinder::bind_comparison_expression(
   vector<unique_ptr<Expression>> child_bound_expressions;
   unique_ptr<Expression>        &left_expr  = comparison_expr->left();
   unique_ptr<Expression>        &right_expr = comparison_expr->right();
-
   RC rc = bind_expression(left_expr, child_bound_expressions,db);
   if (rc != RC::SUCCESS) {
     return rc;
@@ -469,7 +470,6 @@ RC ExpressionBinder::bind_comparison_expression(
     }
     child_bound_expressions.clear();
   }
-
 
   rc = bind_expression(right_expr, child_bound_expressions,db);
   if (rc != RC::SUCCESS) {

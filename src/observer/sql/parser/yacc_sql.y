@@ -566,10 +566,12 @@ attr_def:
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = $4;
-      if($$->type==AttrType::TEXT) {
+      /*
+      if($$->type==AttrType::TEXTS) {
         $$->type = AttrType::CHARS;
         $$->length = 8000;
       }
+      */
       $$->is_nullable = $6;
     }
     | ID type nullable
@@ -577,11 +579,12 @@ attr_def:
       $$ = new AttrInfoSqlNode;
       $$->type = (AttrType)$2;
       $$->name = $1;
-      $$->length = 4;
-      if($$->type==AttrType::TEXT) {
+      $$->length = attr_type_size((AttrType)$2);
+      /*
+      if($$->type==AttrType::TEXTS) {
         $$->type = AttrType::CHARS;
         $$->length = 8000;
-      }
+      } */
       $$ -> is_nullable = $3;
     }
     ;
@@ -608,7 +611,7 @@ type:
     | FLOAT_T  { $$ = static_cast<int>(AttrType::FLOATS); }
     | VECTOR_T { $$ = static_cast<int>(AttrType::VECTORS); }
     | DATE_T   { $$ = static_cast<int>(AttrType::DATES); }
-    | TEXT_T   { $$ = static_cast<int>(AttrType::TEXT); }
+    | TEXT_T   { $$ = static_cast<int>(AttrType::TEXTS); }
     ;
 primary_key:
     /* empty */

@@ -947,7 +947,7 @@ class MatchExpr : public Expression
 {
 public:
   MatchExpr(unique_ptr<Expression> child, Value val) : child_(std::move(child)),query(val) {
-    ASSERT(val.attr_type() == AttrType::CHARS || val.attr_type() == AttrType::TEXT, "match query must be a string value");
+    ASSERT(val.attr_type() == AttrType::CHARS || val.attr_type() == AttrType::TEXTS, "match query must be a string value");
   }
   virtual ~MatchExpr() = default;
 
@@ -960,6 +960,7 @@ public:
   unique_ptr<Expression> copy() const override
   {
     auto ptr = make_unique<MatchExpr>(child_->copy(), query);
+    ptr->set_index(index_);
     ptr->set_name(name());
     return ptr;
   }
@@ -973,7 +974,7 @@ public:
     if (rc != RC::SUCCESS) {
       return rc;
     }
-    if (value.attr_type() != AttrType::TEXT && value.attr_type() != AttrType::CHARS) {
+    if (value.attr_type() != AttrType::TEXTS && value.attr_type() != AttrType::CHARS) {
       return RC::INVALID_ARGUMENT;
     }
     string field_text = value.to_string();

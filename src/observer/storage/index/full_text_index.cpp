@@ -163,9 +163,8 @@ RC FullTextIndex::insert_entry(const char *record, const RID *rid, vector<Value>
       field_metas_[i] = table_->table_meta().field(index_meta_.field_names()[i].c_str());
     }
     const FieldMeta *field_meta = field_metas_[0];
-    int offset = field_meta->offset();
-    int length = strlen(record + offset);
-    std::string text(record + offset, length);
+
+    std::string text = values[field_meta->field_id()].to_string();
     vector<std::string> tokens;
     rc =  tokenizer_->cut(text, tokens);
     if (rc != RC::SUCCESS) {
