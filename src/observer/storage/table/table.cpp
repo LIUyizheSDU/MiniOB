@@ -220,7 +220,7 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
 }
 
 RC Table::insert_record(Record &record, vector<Value> &values) { return engine_->insert_record(record, values); }
-RC Table::insert_record_without_index(Record &record, vector<Value> &values) { return engine_->insert_record(record, values); }
+RC Table::insert_record_without_index(Record &record, vector<Value> &values) { return engine_->insert_record_without_index(record, values); }
 
 RC Table::update_record(
     const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
