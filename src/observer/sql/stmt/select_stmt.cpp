@@ -172,6 +172,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
   select_stmt->group_by_.swap(group_by_expressions);
   select_stmt->having_filter_ = having_stmt;
   select_stmt->order_by_.swap(order_by_expressions);
+  select_stmt->base_dir_ = db->path();
   stmt                      = select_stmt;
   return RC::SUCCESS;
 }

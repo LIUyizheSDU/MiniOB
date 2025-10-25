@@ -199,7 +199,7 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
   unique_ptr<LogicalOperator> order_by_oper = nullptr;
   if(select_stmt->order_by().size())
   {
-    order_by_oper = make_unique<OrderByLogicalOperator>(select_stmt->order_by());
+    order_by_oper = make_unique<OrderByLogicalOperator>(select_stmt->order_by(),select_stmt->base_dir());
     if (*last_oper) {
       order_by_oper->add_child(std::move(*last_oper));
     }

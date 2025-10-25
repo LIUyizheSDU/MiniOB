@@ -543,7 +543,7 @@ RC PhysicalPlanGenerator::create_plan(OrderByLogicalOperator &logical_oper, uniq
     return rc;
   }
 
-  OrderByPhysicalOperator *order_by_oper = new OrderByPhysicalOperator(std::move(logical_oper.order_by()));
+  OrderByPhysicalOperator *order_by_oper = new OrderByPhysicalOperator(std::move(logical_oper.order_by()), logical_oper.base_dir());
   oper.reset(order_by_oper);
   // OrderByPhysicalOperator *order_by_oper = new OrderByPhysicalOperator(std::move(logical_oper.order_by_expressions()));
   // oper.reset(order_by_oper);

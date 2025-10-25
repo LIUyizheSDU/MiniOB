@@ -423,6 +423,16 @@ public:
     return RC::SUCCESS;
   }
 
+  static RC make(const vector<Value> &cells, const vector<TupleCellSpec> &specs, ValueListTuple &value_list)
+  {
+    value_list.cells_ = cells;
+    value_list.specs_ = specs;
+    return RC::SUCCESS;
+  }
+
+  vector<Value>& cells() { return cells_; }
+  vector<TupleCellSpec>& specs() { return specs_; }
+
 private:
   vector<Value>         cells_;
   vector<TupleCellSpec> specs_;
