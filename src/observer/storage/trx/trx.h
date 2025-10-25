@@ -54,6 +54,8 @@ public:
     UPDATE,
     DELETE,
     UNDEFINED,
+    INSERT_INDEX,
+    DELETE_INDEX
   };
 
 public:
@@ -70,6 +72,8 @@ public:
   Table  *table() const { return table_; }
   PageNum page_num() const { return page_num_; }
   SlotNum slot_num() const { return slot_num_; }
+  const Record &old_record() const { return old_record_; }
+  const Record &new_record() const { return updated_record_; }
 
 private:
   ///< 操作的哪张表。这里直接使用表其实并不准确，因为表中的索引也可能有日志
