@@ -22,11 +22,17 @@ public:
   }
   bool is_null(int id) const
   {
-    assert(id >= 0 && id < 32);
+    //assert(id >= 0 && id < 32);
+    if(id < 0 || id >=32) {
+      return false;
+    }
     return (1 << id) & bits_;
   }
   void set_null(int id)
   {
+    if(id < 0 || id >=32) {
+      return;
+    }
     assert(id >= 0 && id < 32);
     bits_ |= (1 << id);
   }

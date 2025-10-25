@@ -338,11 +338,6 @@ private:
   Tuple                         *tuple_ = nullptr;
 };
 
-/**
- * @brief 一些常量值组成的Tuple
- * @ingroup Tuple
- * TODO 使用单独文件
- */
 class ValueListTuple : public Tuple
 {
 public:
@@ -426,6 +421,107 @@ public:
 private:
   vector<Value>         cells_;
   vector<TupleCellSpec> specs_;
+};
+
+
+/**
+ * @brief 一些常量值组成的Tuple
+ * @ingroup Tuple
+ * TODO 使用单独文件
+ */
+class OrderValueListTuple : public Tuple
+{
+public:
+  OrderValueListTuple()          = default;
+  virtual ~OrderValueListTuple() = default;
+
+  void set_names(vector<TupleCellSpec> *specs) { specs_ = specs; }
+  void set_cells(vector<Value> *cells) { cells_ = cells; }
+
+  virtual int cell_num() const override { return static_cast<int>(cells_->size()); }
+
+  virtual RC cell_at(int index, Value &cell) const override
+  {
+    if (index < 0 || index >= cell_num()) {
+      return RC::NOTFOUND;
+    }
+
+    cell = (*cells_)[index];
+    return RC::SUCCESS;
+  }
+
+  RC spec_at(int index, TupleCellSpec &spec) const override
+  {
+    if (index < 0 || index >= cell_num()) {
+      return RC::NOTFOUND;
+    }
+
+    spec = (*specs_)[index];
+    return RC::SUCCESS;
+  }
+
+  virtual RC find_cell(const TupleCellSpec &spec, Value &cell) const override
+  {
+    ASSERT(cells_->size() == specs_->size(), "cells_.size()=%d, specs_.size()=%d", cells_->size(), specs_->size());
+
+    const int size = static_cast<int>(specs_->size());
+    int pos=-1;
+    NullMap nullmap;
+    for (int i = 0; i < size; i++) {
+      if ((*specs_)[i].equals(spec)) {
+        cell = (*cells_)[i];
+        pos=i;
+       // return RC::SUCCESS;
+      }
+      if(strcmp("null_bitmap",(*specs_)[i].field_name())==0)
+      {
+        nullmap = NullMap((*cells_)[i].get_int());
+      }
+    }
+    if(pos==-1)
+      return RC::NOTFOUND;
+    if(nullmap.is_null(pos))
+    {
+      cell.set_null();
+    }
+    return RC::SUCCESS;
+  }
+
+  // static RC make(const Tuple &tuple, ValueListTuple &value_list)
+  // {
+  //   const int cell_num = tuple.cell_num();
+  //   for (int i = 0; i < cell_num; i++) {
+  //     Value cell;
+  //     RC    rc = tuple.cell_at(i, cell);
+  //     if (OB_FAIL(rc)) {
+  //       return rc;
+  //     }
+
+  //     TupleCellSpec spec;
+  //     rc = tuple.spec_at(i, spec);
+  //     if (OB_FAIL(rc)) {
+  //       return rc;
+  //     }
+
+  //     value_list.cells_.push_back(cell);
+  //     value_list.specs_.push_back(spec);
+  //   }
+  //   return RC::SUCCESS;
+  // }
+
+  static RC make( vector<Value> *cells,  vector<TupleCellSpec> *specs, OrderValueListTuple &value_list)
+  {
+    value_list.cells_ = cells;
+    value_list.specs_ = specs;
+    return RC::SUCCESS;
+  }
+
+  vector<Value>* cells() { return cells_; }
+  vector<TupleCellSpec>* specs() { return specs_; }
+
+private:
+  vector<Value>*         cells_ = nullptr;
+  vector<TupleCellSpec>* specs_ = nullptr;
 };
 
 /**

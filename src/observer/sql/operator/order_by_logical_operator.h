@@ -24,7 +24,7 @@ See the Mulan PSL v2 for more details. */
 class OrderByLogicalOperator : public LogicalOperator
 {
 public:
-  OrderByLogicalOperator(vector<pair<unique_ptr<Expression>, bool>>& order_by);
+  OrderByLogicalOperator(vector<pair<unique_ptr<Expression>, bool>>& order_by, const string& base_dir);
   virtual ~OrderByLogicalOperator() = default;
 
   LogicalOperatorType type() const override { return LogicalOperatorType::ORDER_BY; }
@@ -33,7 +33,9 @@ public:
 
   const vector<pair<unique_ptr<Expression>, bool>> &order_by() const { return order_by_; }
   vector<pair<unique_ptr<Expression>, bool>>       &order_by() { return order_by_; }
+  const string& base_dir() const { return base_dir_; }
 
 private:
   vector<pair<unique_ptr<Expression>, bool>> order_by_;
+  string base_dir_;
 };

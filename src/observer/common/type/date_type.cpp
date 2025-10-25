@@ -121,7 +121,7 @@ RC DateType::set_value_from_str(Value &val, const string &data) const
         return RC::SCHEMA_FIELD_TYPE_MISMATCH;
     }
  
-  val.set_date(data.c_str(), data.length());
+  val.set_string(data.c_str(), data.length());
 
   return rc;
 }

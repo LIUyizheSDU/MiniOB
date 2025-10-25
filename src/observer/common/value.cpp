@@ -203,9 +203,12 @@ void Value::set_string(const char *s, int len /*= 0*/)
     value_.pointer_value_[len] = '\0';
   }
 }
-void Value::set_date(const char *data, int length)
+void Value::set_date(int val)
 {
-
+  reset();
+  attr_type_        = AttrType::DATES;
+  value_.int_value_ = val;
+  length_           = sizeof(val);
 }
 void Value::set_text(const char *s, int len, bool give_ownership)
 {

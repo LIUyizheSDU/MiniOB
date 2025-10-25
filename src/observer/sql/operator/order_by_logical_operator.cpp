@@ -14,7 +14,8 @@ See the Mulan PSL v2 for more details. */
 
 #include "sql/operator/order_by_logical_operator.h"
 
-OrderByLogicalOperator::OrderByLogicalOperator(vector<pair<unique_ptr<Expression>, bool>>& order_by)
+OrderByLogicalOperator::OrderByLogicalOperator(vector<pair<unique_ptr<Expression>, bool>>& order_by, const string& base_dir)
 {
     order_by_.swap(order_by);
+    base_dir_ = base_dir;
 }

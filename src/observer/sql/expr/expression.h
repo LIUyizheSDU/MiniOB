@@ -827,6 +827,9 @@ public:
 
 private:
 float round_to_decimal(float num, int decimal_places) const {
+    if(decimal_places==0) {
+        return std::round(num);
+    }
     float factor = std::pow(10.0f, decimal_places);
     return std::round(num * factor) / factor;
 }
