@@ -37,6 +37,9 @@ public:
   virtual ~TableEngine() = default;
 
   virtual RC insert_record(Record &record,vector<Value>& values)                                                        = 0;
+  virtual RC insert_record_without_index(Record &record,vector<Value>& values)  {
+    return RC::UNIMPLEMENTED;
+  }
   virtual RC delete_record(const Record &record,vector<Value>& values)                                                  = 0;
   virtual RC update_record(const Record &old_record,  Record &new_record,vector<Value>& old_values,vector<Value>&new_values)                        = 0;
   virtual RC insert_record_with_trx(Record &record, Trx *trx)                                     = 0;

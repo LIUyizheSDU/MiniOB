@@ -97,6 +97,7 @@ public:
    * @param record[in/out] 传入的数据包含具体的数据，插入成功会通过此字段返回RID
    */
   RC insert_record(Record &record, vector<Value> &values);
+  RC insert_record_without_index(Record &record, vector<Value> &values);
   RC delete_record(const Record &record, vector<Value> &values);
   RC update_record(const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values);
   RC insert_record_with_trx(Record &record, Trx *trx);

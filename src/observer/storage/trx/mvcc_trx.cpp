@@ -236,17 +236,17 @@ RC MvccTrx::update_record(
     LOG_WARN("failed to delete old record. rc=%s", strrc(rc));
     return rc;
   }
-  rc = table->insert_record(new_record, right_values);
+  rc = table->insert_record_without_index(new_record, right_values);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert new record. rc=%s", strrc(rc));
     return rc;
   }
-  for (Index *idx : table->engine()->get_indexes()) {
-    rc = idx->delete_entry(new_record.data(), &new_record.rid(), right_values);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-    }
-  }
+  // for (Index *idx : table->engine()->get_indexes()) {
+  //   rc = idx->delete_entry(new_record.data(), &new_record.rid(), right_values);
+  //   if (OB_FAIL(rc)) {
+  //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+  //   }
+  // }
   // rc = log_handler_.insert_record(trx_id_, table, new_record.rid());
   // ASSERT(rc == RC::SUCCESS, "failed to append update record log. trx id=%d, table id=%d, rid=%s, record len=%d, rc=%s",
   //        trx_id_, table->table_id(), new_record.rid().to_string().c_str(), new_record.len(), strrc(rc));
