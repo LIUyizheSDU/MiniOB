@@ -202,7 +202,7 @@ RC Db::drop_index(const char *table_name, const char *index_name) {
   const IndexMeta *index = table_meta.index(index_name);
   if (index == nullptr) {
     LOG_ERROR("Index %s does not exist in table %s.", index_name, table_name);
-    return RC::INVALID_ARGUMENT;
+    return RC::SCHEMA_TABLE_NOT_EXIST;
   }
   // 删除索引
   string file_name = string(table_name)+"-"+string(index->name())+".index";

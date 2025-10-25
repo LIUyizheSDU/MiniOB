@@ -96,7 +96,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
   ExpressionBinder expression_binder(tmp_binder_context);
   
   for (unique_ptr<Expression> &expression : select_sql.expressions) {
-    RC rc = expression_binder.bind_expression(expression, bound_expressions);
+    RC rc = expression_binder.bind_expression(expression, bound_expressions,db);
     if (OB_FAIL(rc)) {
       LOG_INFO("bind expression failed. rc=%s", strrc(rc));
       return rc;
@@ -105,7 +105,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
 
   vector<unique_ptr<Expression>> group_by_expressions;
   for (unique_ptr<Expression> &expression : select_sql.group_by) {
-    RC rc = expression_binder.bind_expression(expression, group_by_expressions);
+    RC rc = expression_binder.bind_expression(expression, group_by_expressions,db);
     if (OB_FAIL(rc)) {
       LOG_INFO("bind expression failed. rc=%s", strrc(rc));
       return rc;
@@ -115,7 +115,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
   vector<pair<unique_ptr<Expression>, bool>> order_by_expressions;
   vector<unique_ptr<Expression>> order_by_expressions_tmp;
   for (auto &[expression, is_asc] : select_sql.order_by) {
-    RC rc = expression_binder.bind_expression(expression, order_by_expressions_tmp);
+    RC rc = expression_binder.bind_expression(expression, order_by_expressions_tmp,db);
     if (OB_FAIL(rc)) {
       LOG_INFO("bind expression failed. rc=%s", strrc(rc));
       return rc;

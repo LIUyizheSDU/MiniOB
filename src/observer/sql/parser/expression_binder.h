@@ -57,30 +57,33 @@ public:
   ExpressionBinder(BinderContext &context) : context_(context) {}
   virtual ~ExpressionBinder() = default;
 
-  RC bind_expression(unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db=nullptr);
+  RC bind_expression(unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
 
 private:
-  RC bind_star_expression(unique_ptr<Expression> &star_expr, vector<unique_ptr<Expression>> &bound_expressions);
+  RC bind_star_expression(unique_ptr<Expression> &star_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_unbound_field_expression(
-      unique_ptr<Expression> &unbound_field_expr, vector<unique_ptr<Expression>> &bound_expressions);
-  RC bind_field_expression(unique_ptr<Expression> &field_expr, vector<unique_ptr<Expression>> &bound_expressions);
-  RC bind_value_expression(unique_ptr<Expression> &value_expr, vector<unique_ptr<Expression>> &bound_expressions);
-  RC bind_cast_expression(unique_ptr<Expression> &cast_expr, vector<unique_ptr<Expression>> &bound_expressions);
-  RC bind_length_expression(unique_ptr<Expression> &length_expr, vector<unique_ptr<Expression>> &bound_expressions);
-  RC bind_round_expression(unique_ptr<Expression> &round_expr, vector<unique_ptr<Expression>> &bound_expressions);
-  RC bind_date_format_expression(unique_ptr<Expression> &date_format_expr, vector<unique_ptr<Expression>> &bound_expressions);
+      unique_ptr<Expression> &unbound_field_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_field_expression(unique_ptr<Expression> &field_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_value_expression(unique_ptr<Expression> &value_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_cast_expression(unique_ptr<Expression> &cast_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_tokenize_expression(unique_ptr<Expression> &round_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_length_expression(unique_ptr<Expression> &length_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_round_expression(unique_ptr<Expression> &round_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_date_format_expression(unique_ptr<Expression> &date_format_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_comparison_expression(
       unique_ptr<Expression> &comparison_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_match_expression(
+      unique_ptr<Expression> &match_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_conjunction_expression(
-      unique_ptr<Expression> &conjunction_expr, vector<unique_ptr<Expression>> &bound_expressions);
+      unique_ptr<Expression> &conjunction_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_arithmetic_expression(
-      unique_ptr<Expression> &arithmetic_expr, vector<unique_ptr<Expression>> &bound_expressions);
+      unique_ptr<Expression> &arithmetic_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_aggregate_expression(
-      unique_ptr<Expression> &aggregate_expr, vector<unique_ptr<Expression>> &bound_expressions);
+      unique_ptr<Expression> &aggregate_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_subquery_expression(
       unique_ptr<Expression> &subquery_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
-  RC bind_value_list_expression(unique_ptr<Expression> &value_list_expr, vector<unique_ptr<Expression>> &bound_expressions);
-  RC bind_alias_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions);
+  RC bind_value_list_expression(unique_ptr<Expression> &value_list_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_alias_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
 private:
   BinderContext &context_;
 };

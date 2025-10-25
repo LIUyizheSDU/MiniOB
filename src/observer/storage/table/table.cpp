@@ -95,6 +95,47 @@ RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, c
 
   db_ = db;
 
+  bool has_text_field = false;
+  for (const auto &field : attributes) {
+    if (field.type == AttrType::TEXTS) {
+      has_text_field = true;
+      break;
+    }
+  }
+  if (has_text_field) {
+    string text_file = table_text_file(base_dir, name);
+    fd                    = ::open(text_file.c_str(), O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd < 0) {
+      if (EEXIST == errno) {
+        LOG_ERROR("Failed to create text data file, it has been created. %s, EEXIST, %s", text_file.c_str(), strerror(errno));
+        return RC::SCHEMA_TABLE_EXIST;
+      }
+      LOG_ERROR("Create text data file failed. filename=%s, errmsg=%d:%s", text_file.c_str(), errno, strerror(errno));
+      return RC::IOERR_OPEN;
+    }
+    close(fd);
+  }
+
+  bool has_vector = std::any_of(
+      attributes.begin(), attributes.end(), [](AttrInfoSqlNode attr) { return attr.type == AttrType::VECTORS; });
+  if (has_vector) {
+    std::string vector_file = table_vector_data_file(base_dir, name);
+    fd                      = ::open(vector_file.c_str(), O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd < 0) {
+      if (EEXIST == errno) {
+        LOG_ERROR("Failed to create vector data file, it has been created. %s, EEXIST, %s", vector_file.c_str(), strerror(errno));
+        return RC::SCHEMA_TABLE_EXIST;
+      }
+      LOG_ERROR("Create vector data file failed. filename=%s, errmsg=%d:%s", vector_file.c_str(), errno, strerror(errno));
+      return RC::IOERR_OPEN;
+    }
+    close(fd);
+    // 涵神 TODO
+
+   // vector_data_manager_ = VectorDataManager::create(this);
+  }
+
+
   string             data_file = table_data_file(base_dir, name);
   BufferPoolManager &bpm       = db->buffer_pool_manager();
   rc                           = bpm.create_file(data_file.c_str());
@@ -124,6 +165,7 @@ RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, c
     LOG_WARN("Failed to open table %s due to engine open failed.", data_file.c_str());
     return rc;
   }
+  base_dir_ = base_dir;
 
   LOG_INFO("Successfully create table %s:%s", base_dir, name);
   return rc;
@@ -147,6 +189,7 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
   fs.close();
 
   db_ = db;
+  base_dir_ = base_dir;
 
   // // 加载数据文件
   // RC rc = init_record_handler(base_dir);
@@ -315,17 +358,72 @@ RC Table::make_record(int value_num, const Value *values, Record &record)
   record.set_data_owner(record_data, record_size);
   return RC::SUCCESS;
 }
+std::string Table::text_data_file() const { return table_text_file(base_dir_.c_str(), table_meta_.name()); }
 
+std::string Table::vector_data_file() const { return table_vector_data_file(base_dir_.c_str(), table_meta_.name()); }
+
+RC Table::load_text(TextData *data) const
+{
+  std::string text_file = text_data_file();
+  int         fd        = ::open(text_file.c_str(), O_RDONLY);
+  if (fd < 0) {
+    LOG_WARN("failed to open table text data file %s: %s", text_file.c_str(), strerror(errno));
+    return RC::IOERR_OPEN;
+  }
+  lseek(fd, data->offset, SEEK_SET);
+  size_t offset = 0;
+  auto   buffer = new char[data->len + 1];
+  while (offset < data->len) {
+    size_t readed = read(fd, buffer + offset, data->len - offset);
+    if (readed < 0) {
+      LOG_WARN("failed to read text data: %s", strerror(errno));
+    }
+    offset += readed;
+  }
+  close(fd);
+  buffer[data->len] = '\0';
+  data->str         = buffer;
+  return RC::SUCCESS;
+}
+
+RC Table::dump_text(TextData *data) const
+{
+  // 在文件末尾追加写入 text
+  std::string text_file = text_data_file();
+  int         fd        = ::open(text_file.c_str(), O_RDWR);
+  if (fd < 0) {
+    LOG_WARN("failed to open table text data file %s: %s", text_file.c_str(), strerror(errno));
+    return RC::IOERR_OPEN;
+  }
+  size_t end    = lseek(fd, 0, SEEK_END);
+  size_t offset = 0;
+  while (offset < data->len) {
+    size_t writed = write(fd, data->str + offset, data->len - offset);
+    if (writed < 0) {
+      LOG_WARN("failed to write text data %s", strerror(errno));
+      return RC::IOERR_WRITE;
+    }
+    offset += writed;
+  }
+  close(fd);
+  data->offset = end;
+  return RC::SUCCESS;
+}
 RC Table::set_value_to_record(char *record_data, const Value &value, const FieldMeta *field)
 {
-  size_t       copy_len = field->len();
-  const size_t data_len = value.length();
-  if (field->type() == AttrType::CHARS) {
-    if (copy_len > data_len) {
-      copy_len = data_len + 1;
-    }
+  size_t copy_len = min(value.data_length(), field->len());
+  if (field->type() == AttrType::TEXTS) {
+    const auto text_data         = reinterpret_cast<const TextData *>(value.data());
+    TextData   text_data_updated = *text_data;
+    this->dump_text(&text_data_updated);  // 不能原地修改value 中的TextData.offset
+    memcpy(record_data + field->offset(), &text_data_updated, copy_len);
+  } else if (field->type() == AttrType::VECTORS) {
+    // TODO 涵神 vector data manager
+
+    
+  } else {
+    memcpy(record_data + field->offset(), value.data(), copy_len);
   }
-  memcpy(record_data + field->offset(), value.data(), copy_len);
   return RC::SUCCESS;
 }
 
@@ -343,6 +441,7 @@ RC Table::create_index(Trx *trx, const vector<const FieldMeta *> &field_metas, c
 {
   return engine_->create_index(trx, field_metas, index_name, is_unique);
 }
+
 
 RC Table::delete_record(const Record &record, vector<Value> &values) { return engine_->delete_record(record, values); }
 

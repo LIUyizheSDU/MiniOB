@@ -42,9 +42,50 @@ RC AlterTableExecutor::execute(SQLStageEvent *sql_event)
     return handle_drop_column(sql_event);
   } else if (alter_table_stmt->alter_type() == CHANGE_COLUMN) {
     return handle_change_column(sql_event);
+  } else if (alter_table_stmt->alter_type() == ADD_FULLTEXT_INDEX) {
+    return handle_add_fulltext_index(sql_event);
   }
   LOG_WARN("Unknown alter table type: %d", static_cast<int>(alter_table_stmt->alter_type()));
   return RC::INVALID_ARGUMENT;
+}
+
+RC AlterTableExecutor::handle_add_fulltext_index(SQLStageEvent *sql_event) {
+    RC rc = RC::SUCCESS;
+    Stmt *stmt = sql_event->stmt();
+    AlterTableStmt *alter_table_stmt = static_cast<AlterTableStmt *>(stmt);
+    Session *session = sql_event->session_event()->session();
+    Db* db = session->get_current_db();
+    string table_name = alter_table_stmt->table_name();
+    string attr_name = alter_table_stmt->old_attr_name(); // here old_attr_name stores index name
+    string tmp_index_name = alter_table_stmt->new_table_name(); // here new_table_name stores attribute name
+
+    Table* table = db->find_table(table_name.c_str());
+    if (table == nullptr) {
+        LOG_WARN("Table %s not found", table_name.c_str());
+        return RC::SCHEMA_TABLE_NOT_EXIST;
+    }
+
+   
+    vector<const FieldMeta*> field_metas;
+    const FieldMeta* field_meta = table->table_meta().field(attr_name.c_str());
+    if (field_meta == nullptr) {
+        LOG_WARN("Field %s not found in table %s", attr_name.c_str(), table_name.c_str());
+        return RC::SCHEMA_FIELD_NOT_EXIST;
+    }
+    field_metas.push_back(field_meta);
+    if (field_meta->type() != AttrType::TEXTS && field_meta->type() != AttrType::CHARS) {
+        LOG_WARN("Fulltext index can only be created on TEXT or VARCHAR fields, but field %s is of type %d",
+                 attr_name.c_str(), static_cast<int>(field_meta->type()));
+        return RC::INVALID_ARGUMENT;
+    }
+    string index_name = "fulltext_" + tmp_index_name;
+    rc = table->create_index(session->current_trx(), field_metas,index_name.c_str(),false);
+    if (rc != RC::SUCCESS) {
+        LOG_WARN("Failed to create fulltext index %s on table %s", index_name.c_str(), table_name.c_str());
+        return rc;
+    }
+
+    return rc; 
 }
 
 RC AlterTableExecutor::rename_table(SQLStageEvent *sql_event,string old_table_name, string new_table_name) {

@@ -149,6 +149,12 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         ADD
         CHANGE
         RENAME
+        TOKENIZE
+        FULLTEXT
+        WITH
+        PARSER
+        MATCH
+        AGAINST
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -414,6 +420,14 @@ alter_stmt:
       $$ -> alter_table.table_name = $3;
       $$ -> alter_table.old_attr_name = $6;
     }
+    | ALTER TABLE ID ADD FULLTEXT INDEX ID LBRACE ID RBRACE WITH PARSER ID
+    {
+      $$ = new ParsedSqlNode(SCF_ALTER_TABLE);
+      $$ -> alter_table.alter_type = ALTER_TYPE::ADD_FULLTEXT_INDEX;
+      $$ -> alter_table.table_name = $3;
+      $$ -> alter_table.new_table_name = $7;
+      $$ -> alter_table.old_attr_name = $9;
+    }
     | ALTER TABLE ID CHANGE COLUMN ID attr_def
     {
       $$ = new ParsedSqlNode(SCF_ALTER_TABLE);
@@ -431,7 +445,6 @@ alter_stmt:
       $$ -> alter_table.table_name = $3;
       $$ -> alter_table.new_table_name = $5;
     }
-
 
 
 create_table_stmt:    /*create table 语句的语法解析树*/
@@ -553,10 +566,12 @@ attr_def:
       $$->type = (AttrType)$2;
       $$->name = $1;
       $$->length = $4;
-      if($$->type==AttrType::TEXT) {
+      /*
+      if($$->type==AttrType::TEXTS) {
         $$->type = AttrType::CHARS;
-        $$->length = 65535;
+        $$->length = 8000;
       }
+      */
       $$->is_nullable = $6;
     }
     | ID type nullable
@@ -564,11 +579,12 @@ attr_def:
       $$ = new AttrInfoSqlNode;
       $$->type = (AttrType)$2;
       $$->name = $1;
-      $$->length = 4;
-      if($$->type==AttrType::TEXT) {
+      $$->length = attr_type_size((AttrType)$2);
+      /*
+      if($$->type==AttrType::TEXTS) {
         $$->type = AttrType::CHARS;
-        $$->length = 65535;
-      }
+        $$->length = 8000;
+      } */
       $$ -> is_nullable = $3;
     }
     ;
@@ -595,7 +611,7 @@ type:
     | FLOAT_T  { $$ = static_cast<int>(AttrType::FLOATS); }
     | VECTOR_T { $$ = static_cast<int>(AttrType::VECTORS); }
     | DATE_T   { $$ = static_cast<int>(AttrType::DATES); }
-    | TEXT_T   { $$ = static_cast<int>(AttrType::TEXT); }
+    | TEXT_T   { $$ = static_cast<int>(AttrType::TEXTS); }
     ;
 primary_key:
     /* empty */
@@ -935,6 +951,11 @@ expression:
       $$ = new DateFormatExpr(std::unique_ptr<Expression>($3),std::unique_ptr<Expression>($5));
       $$->set_name(token_name(sql_string, &@$));
     } 
+    | MATCH LBRACE expression RBRACE AGAINST LBRACE value RBRACE {
+      $$ = new MatchExpr(std::unique_ptr<Expression>($3),*$7);
+      $$->set_name(token_name(sql_string, &@$));
+      delete $7;
+    }
     | expression '+' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::ADD, $1, $3, sql_string, &@$);
     }
@@ -958,6 +979,13 @@ expression:
     }
     | '-' expression %prec UMINUS {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::NEGATIVE, $2, nullptr, sql_string, &@$);
+    }
+    | TOKENIZE LBRACE value COMMA value RBRACE
+    {
+      $$ = new TokenizeExpr($3->to_string());
+      $$->set_name(token_name(sql_string, &@$));
+      delete $3;
+      delete $5;
     }
     | value {
       $$ = new ValueExpr(*$1);

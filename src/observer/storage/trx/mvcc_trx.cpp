@@ -31,10 +31,21 @@ MvccTrxKit::~MvccTrxKit()
 RC MvccTrxKit::init()
 {
   // 事务使用一些特殊的字段，放到每行记录中，表示行记录的可见性。
-  fields_ = vector<FieldMeta>{
-      // field_id in trx fields is invisible.
-      FieldMeta("__trx_xid_begin", AttrType::INTS, 0 /*attr_offset*/, 4 /*attr_len*/, false /*visible*/, -1/*field_id*/,false/*nullable*/),
-      FieldMeta("__trx_xid_end", AttrType::INTS, 0 /*attr_offset*/, 4 /*attr_len*/, false /*visible*/, -2/*field_id*/,false/*nullable*/)};
+  fields_ = vector<FieldMeta>{// field_id in trx fields is invisible.
+      FieldMeta("__trx_xid_begin",
+          AttrType::INTS,
+          0 /*attr_offset*/,
+          4 /*attr_len*/,
+          false /*visible*/,
+          -1 /*field_id*/,
+          false /*nullable*/),
+      FieldMeta("__trx_xid_end",
+          AttrType::INTS,
+          0 /*attr_offset*/,
+          4 /*attr_len*/,
+          false /*visible*/,
+          -2 /*field_id*/,
+          false /*nullable*/)};
 
   LOG_INFO("init mvcc trx kit done.");
   return RC::SUCCESS;
@@ -99,11 +110,12 @@ LogReplayer *MvccTrxKit::create_log_replayer(Db &db, LogHandler &log_handler)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-MvccTrx::MvccTrx(MvccTrxKit &kit, LogHandler &log_handler) : Trx(TrxKit::Type::MVCC), trx_kit_(kit), log_handler_(log_handler)
+MvccTrx::MvccTrx(MvccTrxKit &kit, LogHandler &log_handler)
+    : Trx(TrxKit::Type::MVCC), trx_kit_(kit), log_handler_(log_handler)
 {}
 
-MvccTrx::MvccTrx(MvccTrxKit &kit, LogHandler &log_handler, int32_t trx_id) 
-  : Trx(TrxKit::Type::MVCC), trx_kit_(kit), log_handler_(log_handler), trx_id_(trx_id)
+MvccTrx::MvccTrx(MvccTrxKit &kit, LogHandler &log_handler, int32_t trx_id)
+    : Trx(TrxKit::Type::MVCC), trx_kit_(kit), log_handler_(log_handler), trx_id_(trx_id)
 {
   started_    = true;
   recovering_ = true;
@@ -121,7 +133,7 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
   end_field.set_int(record, trx_kit_.max_trx_id());
 
   RC rc = table->insert_record(record, values);
-  
+
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record into table. rc=%s", strrc(rc));
     return rc;
@@ -180,63 +192,56 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
   return RC::SUCCESS;
 }
 
-RC MvccTrx::update_record(Table *table, Record &old_record, Record &new_record,
-                                      vector<Value> &left_values, vector<Value> &right_values)
+RC MvccTrx::update_record(
+    Table *table, Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
 {
-  RC rc=RC::SUCCESS;
-  rc = table->record2values(new_record, right_values);
-  if(rc != RC::SUCCESS) {
+  RC rc = RC::SUCCESS;
+  rc    = table->record2values(new_record, right_values);
+  if (rc != RC::SUCCESS) {
     LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
     return rc;
   }
   rc = table->record2values(old_record, left_values);
-  if(rc != RC::SUCCESS) {
+  if (rc != RC::SUCCESS) {
     LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
     return rc;
   }
 
-//  for(Index* idx: table->engine()->get_indexes())
-//   {
-//     rc = idx->delete_entry(old_record.data(),&old_record.rid(), left_values);
-//     if(OB_FAIL(rc)) {
-//       LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-//     }
-//   }
+  Field begin_field;
+  Field end_field;
+  trx_fields(table, begin_field, end_field);
+  begin_field.set_int(new_record, -trx_id_);
+  end_field.set_int(new_record, trx_kit_.max_trx_id());
+  // for (Index *idx : table->engine()->get_indexes()) {
+  //   rc = idx->delete_entry(old_record.data(), &old_record.rid(), left_values);
+  //   if (OB_FAIL(rc)) {
+  //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+  //   }
+  // }
 
-//    for(Index* idx: table->engine()->get_indexes())
-//     {
-//       RC rc2 = idx->insert_entry(new_record.data(),&new_record.rid(), right_values);
-//       if(OB_FAIL(rc2)) {
-//         LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
-//         return rc2;
-//       }
-//     }
-
-//   for(Index* idx: table->engine()->get_indexes())
-//   {
-//     rc = idx->delete_entry(new_record.data(),&new_record.rid(), right_values);
-//     if(OB_FAIL(rc)) {
-//       LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-//     }
-//   }
-
-  rc = delete_record(table, old_record, left_values);
-  if(rc != RC::SUCCESS) {
-    LOG_WARN("failed to delete record. rc=%s", strrc(rc));
+  // for (Index *idx : table->engine()->get_indexes()) {
+  //   RC rc2 = idx->insert_entry(new_record.data(), &new_record.rid(), right_values);
+  //   if (OB_FAIL(rc2)) {
+  //     LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
+  //     return rc2;
+  //   }
+  // }
+  rc = table->delete_record(old_record, left_values);
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("failed to delete old record. rc=%s", strrc(rc));
     return rc;
   }
-  rc = insert_record(table, new_record, right_values);
-  if(rc != RC::SUCCESS) {
-    LOG_WARN("failed to insert record. rc=%s", strrc(rc));
-   // ASSERT(RC::SUCCESS== insert_record(table,old_record, left_values),"fail here");
-    // RC rc2 = insert_record(table, old_record, left_values);
-    // if(rc2 != RC::SUCCESS) {
-    //   LOG_ERROR("failed to rollback record after update failure. rc=%s", strrc(rc2));
-    //   abort();
-    // }
-   
+  rc = table->insert_record(new_record, right_values);
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("failed to insert new record. rc=%s", strrc(rc));
     return rc;
   }
+  // rc = log_handler_.insert_record(trx_id_, table, new_record.rid());
+  // ASSERT(rc == RC::SUCCESS, "failed to append update record log. trx id=%d, table id=%d, rid=%s, record len=%d, rc=%s",
+  //        trx_id_, table->table_id(), new_record.rid().to_string().c_str(), new_record.len(), strrc(rc));
+
+  operations_.push_back(Operation(Operation::Type::INSERT, table, new_record.rid(),old_record,new_record));
+
   return rc;
 }
 
@@ -382,7 +387,28 @@ RC MvccTrx::commit_with_trx_id(int32_t commit_xid)
         ASSERT(rc == RC::SUCCESS, "failed to get record while committing. rid=%s, rc=%s",
                rid.to_string().c_str(), strrc(rc));
       } break;
+       case Operation::Type::UPDATE: {
+        RID        rid   = RID(operation.page_num(), operation.slot_num());
+        Table *table = operation.table();
 
+        Field begin_xid_field, end_xid_field;
+        trx_fields(table, begin_xid_field, end_xid_field);
+
+        auto record_updater = [this, &begin_xid_field, commit_xid](Record &record) -> bool {
+          LOG_DEBUG("before commit update record. trx id=%d, begin xid=%d, commit xid=%d, lbt=%s",
+                   trx_id_, begin_xid_field.get_int(record), commit_xid, lbt());
+          ASSERT(begin_xid_field.get_int(record) == -trx_id_,
+                 "got an invalid record while committing. end xid=%d, this trx id=%d",
+                 begin_xid_field.get_int(record), trx_id_);
+
+          begin_xid_field.set_int(record, commit_xid);
+          return true;
+        };
+
+        rc = operation.table()->visit_record(rid, record_updater);
+        ASSERT(rc == RC::SUCCESS, "failed to get record while committing. rid=%s, rc=%s",
+               rid.to_string().c_str(), strrc(rc));
+      } break;
       default: {
         ASSERT(false, "unsupported operation. type=%d", static_cast<int>(operation.type()));
       }
@@ -500,9 +526,9 @@ RC find_table(Db *db, const LogEntry &log_entry, Table *&table)
 
 RC MvccTrx::redo(Db *db, const LogEntry &log_entry)
 {
-  auto *trx_log_header = reinterpret_cast<const MvccTrxLogHeader *>(log_entry.data());
-  Table *table = nullptr;
-  RC     rc    = find_table(db, log_entry, table);
+  auto  *trx_log_header = reinterpret_cast<const MvccTrxLogHeader *>(log_entry.data());
+  Table *table          = nullptr;
+  RC     rc             = find_table(db, log_entry, table);
   if (OB_FAIL(rc)) {
     return rc;
   }

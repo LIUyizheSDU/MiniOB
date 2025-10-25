@@ -22,7 +22,8 @@ See the Mulan PSL v2 for more details. */
 #include "sql/expr/aggregator.h"
 #include "storage/common/chunk.h"
 #include "cmath"
-
+#include "storage/tokenizer/jieba_tokenizer.h"
+#include "storage/index/full_text_index.h"
 class Tuple;
 
 /**
@@ -52,7 +53,9 @@ enum class ExprType
   VALUE_LIST,
   ALIAS,
   NULLPTR,
+  TOKENIZE,
   LENGTH,
+  MATCH,
   ROUND,
   DATE_FORMAT
 
@@ -784,7 +787,7 @@ public:
 
   unique_ptr<Expression> copy() const override
   {
-    auto ptr = make_unique<LengthExpr>(child_->copy());
+    auto ptr = make_unique<RoundExpr>(child_->copy());
     ptr->set_name(name());
     return ptr;
   }
@@ -885,4 +888,117 @@ private:
   string process_format(int date, const string &format) const;
   unique_ptr<Expression> date_expr_;
   string                 format_;
+};
+
+
+
+class TokenizeExpr : public Expression
+{
+public:
+  TokenizeExpr(string text) : text_(text) {
+          tokenizer = JiebaTokenizer::get_instance_ptr();
+  }
+  
+  virtual ~TokenizeExpr() { }
+
+  ExprType type() const override { return ExprType::TOKENIZE; }
+
+  AttrType value_type() const override { return AttrType::CHARS; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<TokenizeExpr>(text_);
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    return try_get_value(value);
+  }
+
+  RC try_get_value(Value &value) const override
+  {
+    string result;
+    string tmp = text_;
+    vector<string> tokens;
+    RC rc = tokenizer->cut(tmp, tokens);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    result += "[";
+    for (size_t i = 0; i < tokens.size(); i++) {
+      result += "\"";
+      result += tokens[i];
+      result += "\"";
+      result += (i != tokens.size() - 1) ? ", " : "";
+    }
+    result += "]";
+    value.set_string(result.c_str());
+    return rc;
+  }
+
+private:
+    string text_;
+    Tokenizer *tokenizer = nullptr;
+};
+
+class MatchExpr : public Expression
+{
+public:
+  MatchExpr(unique_ptr<Expression> child, Value val) : child_(std::move(child)),query(val) {
+    ASSERT(val.attr_type() == AttrType::CHARS || val.attr_type() == AttrType::TEXTS, "match query must be a string value");
+  }
+  virtual ~MatchExpr() = default;
+
+  ExprType type() const override { return ExprType::MATCH; }
+
+  AttrType value_type() const override { return AttrType::FLOATS; }
+
+  void set_index(FullTextIndex* index) { index_ = index; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<MatchExpr>(child_->copy(), query);
+    ptr->set_index(index_);
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    if(index_ == nullptr) {
+      return RC::INTERNAL;
+    }
+    RC rc = child_->get_value(tuple, value);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    if (value.attr_type() != AttrType::TEXTS && value.attr_type() != AttrType::CHARS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    string field_text = value.to_string();
+    double score=0;
+    string query_str = query.to_string();
+    rc = index_->calc_bm25_score(field_text, query_str, score);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    value.set_float(static_cast<float>(score));
+    return RC::SUCCESS;
+    
+  }
+
+  unique_ptr<Expression> &child() { return child_; }
+
+  RC try_get_value(Value &value) const override
+  {
+   
+    return RC::UNSUPPORTED;
+  }
+
+private:
+  unique_ptr<Expression> child_;
+  Value                 query;
+  FullTextIndex* index_ = nullptr;
 };

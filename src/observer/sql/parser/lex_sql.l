@@ -119,6 +119,13 @@ NOT{WHITE_SPACE}EXISTS                  RETURN_TOKEN(NOT_EXISTS);
 FROM                                    RETURN_TOKEN(FROM);
 WHERE                                   RETURN_TOKEN(WHERE);
 HAVING                                  RETURN_TOKEN(HAVING);
+TOKENIZE                                RETURN_TOKEN(TOKENIZE);
+FULLTEXT                                RETURN_TOKEN(FULLTEXT);
+WITH                                    RETURN_TOKEN(WITH);
+PARSER                                  RETURN_TOKEN(PARSER);
+MATCH                                   RETURN_TOKEN(MATCH);
+AGAINST                                 RETURN_TOKEN(AGAINST);
+
 ORDER{WHITE_SPACE}BY                    RETURN_TOKEN(ORDER_BY);
 ASC                                     RETURN_TOKEN(ASC);                                   
 JOIN                                    RETURN_TOKEN(JOIN);

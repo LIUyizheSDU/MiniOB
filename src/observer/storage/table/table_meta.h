@@ -67,6 +67,7 @@ public:
 
   const IndexMeta *index(const char *name) const;
   const IndexMeta *find_index_by_field(const char *field) const;
+  const IndexMeta *find_fulltext_index_by_field(const char *field) const;
   const IndexMeta *index(int i) const;
   RC               drop_index(const char *index_name);
   int              index_num() const;
@@ -91,6 +92,5 @@ protected:
   vector<string>    primary_keys_;
   StorageFormat     storage_format_;
   StorageEngine     storage_engine_;
-
   int record_size_ = 0;
 };

@@ -23,6 +23,11 @@ RC ExpressionIterator::iterate_child_expr(Expression &expr, function<RC(unique_p
   RC rc = RC::SUCCESS;
 
   switch (expr.type()) {
+    case ExprType::MATCH: {
+      
+      auto &match_expr = static_cast<MatchExpr &>(expr);
+      rc = callback(match_expr.child());
+    } break;
     case ExprType::LENGTH: {
       // LengthExpr has one child
       auto &length_expr = static_cast<LengthExpr &>(expr);

@@ -37,4 +37,5 @@ private:
     RC handle_drop_column(SQLStageEvent *sql_event);
     RC handle_change_column(SQLStageEvent *sql_event);
     RC rename_table(SQLStageEvent *sql_event,string old_table_name, string new_table_name);
+    RC handle_add_fulltext_index(SQLStageEvent *sql_event);
 };

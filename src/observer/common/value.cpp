@@ -207,6 +207,25 @@ void Value::set_date(const char *data, int length)
 {
 
 }
+void Value::set_text(const char *s, int len, bool give_ownership)
+{
+  attr_type_ = AttrType::TEXTS;
+  if (s == nullptr) {
+    length_ = 0;
+  } else {
+    length_                = len;
+    value_.text_value_.len = len;
+    own_data_              = true;
+    if (!give_ownership) {
+      auto buffer = new char[len + 1];
+      memcpy(buffer, s, len);
+      buffer[len]            = '\0';
+      value_.text_value_.str = buffer;
+    } else {
+      value_.text_value_.str = s;
+    }
+  }
+}
 void Value::set_value(const Value &value)
 {
   switch (value.attr_type_) {

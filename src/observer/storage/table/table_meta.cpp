@@ -256,8 +256,32 @@ const IndexMeta *TableMeta::find_index_by_field(const char *field) const
   const IndexMeta* ret = nullptr;
   for (const IndexMeta &index : indexes_) {
     if ((index.field_names().size()<idx_field_num ) && 0 == strcmp(index.field_names()[0].c_str(), field)) {
+      if(strlen(index.name())>8 && index.name()[0]=='f' && index.name()[1]=='u' && index.name()[2]=='l' &&
+         index.name()[3]=='l' && index.name()[4]=='t' && index.name()[5]=='e' &&
+         index.name()[6]=='x' && index.name()[7]=='t'){
+           continue;
+      }
       ret = &index;
       idx_field_num = index.field_names().size();
+    }
+  }
+  return ret;
+}
+
+const IndexMeta *TableMeta::find_fulltext_index_by_field(const char *field) const
+{
+  int idx_field_num = 1e9;
+  const IndexMeta* ret = nullptr;
+  for (const IndexMeta &index : indexes_) {
+    if ((index.field_names().size()<idx_field_num ) && 0 == strcmp(index.field_names()[0].c_str(), field)) {
+      if(strlen(index.name())>8 && index.name()[0]=='f' && index.name()[1]=='u' && index.name()[2]=='l' &&
+         index.name()[3]=='l' && index.name()[4]=='t' && index.name()[5]=='e' &&
+         index.name()[6]=='x' && index.name()[7]=='t'){
+        ret = &index;
+        idx_field_num = index.field_names().size();
+        break;
+      }
+      
     }
   }
   return ret;
