@@ -132,7 +132,7 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
   begin_field.set_int(record, -trx_id_);
   end_field.set_int(record, trx_kit_.max_trx_id());
 
-  RC rc = table->insert_record(record, values);
+  RC rc = table->insert_record_without_index(record, values);
 
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record into table. rc=%s", strrc(rc));
@@ -142,12 +142,12 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
   rc = log_handler_.insert_record(trx_id_, table, record.rid());
   ASSERT(rc == RC::SUCCESS, "failed to append insert record log. trx id=%d, table id=%d, rid=%s, record len=%d, rc=%s",
          trx_id_, table->table_id(), record.rid().to_string().c_str(), record.len(), strrc(rc));
-  for (Index *idx : table->engine()->get_indexes()) {
-    rc = idx->delete_entry(record.data(), &record.rid(), values);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-    }
-  }
+  // for (Index *idx : table->engine()->get_indexes()) {
+  //   rc = idx->delete_entry(record.data(), &record.rid(), values);
+  //   if (OB_FAIL(rc)) {
+  //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+  //   }
+  // }
   operations_.push_back(Operation(Operation::Type::INSERT, table, record.rid(),record,record));
   return rc;
 }
