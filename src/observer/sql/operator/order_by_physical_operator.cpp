@@ -84,9 +84,9 @@ RC OrderByPhysicalOperator::open(Trx *trx)
     }
     
     // Convert tuple to value vector
-    vector<Value> values;
+    vector<Value>* values = new vector<Value>;
     int cell_num = tuple->cell_num();
-    values.reserve(cell_num);
+    values->reserve(cell_num);
     
     for (int i = 0; i < cell_num; i++) {
       Value value;
@@ -95,7 +95,7 @@ RC OrderByPhysicalOperator::open(Trx *trx)
         LOG_WARN("failed to get cell at index %d", i);
         return rc;
       }
-      values.push_back(value);
+      values->push_back(value);
     }
     
     tuples_.push_back(std::move(values));
@@ -104,12 +104,12 @@ RC OrderByPhysicalOperator::open(Trx *trx)
     // If batch is full, sort and dump to file
     if (tuples_.size() >= batch_size_) {
       sort(tuples_.begin(), tuples_.end(),
-           [this](const vector<Value> &a, const vector<Value> &b) {
+           [this]( vector<Value> *a,  vector<Value> *b) {
              for (const auto &order : order_by_) {
                Value a_value, b_value;
-               ValueListTuple a_tuple, b_tuple;
-               ValueListTuple::make(a, tuple_specs_, a_tuple);
-               ValueListTuple::make(b, tuple_specs_, b_tuple);
+               OrderValueListTuple a_tuple, b_tuple;
+               OrderValueListTuple::make(a, &tuple_specs_, a_tuple);
+               OrderValueListTuple::make(b, &tuple_specs_, b_tuple);
                
                RC rc = order.first->get_value(a_tuple, a_value);
                if (OB_FAIL(rc)) {
@@ -135,37 +135,40 @@ RC OrderByPhysicalOperator::open(Trx *trx)
         return rc;
       }
       batch_num_++;
+      for(auto ptr : tuples_) {
+        delete ptr;
+      }
       tuples_.clear();
     }
   }
   
   // Sort and dump the last batch if not empty
   if (!tuples_.empty()) {
-    sort(tuples_.begin(), tuples_.end(),
-         [this](const vector<Value> &a, const vector<Value> &b) {
-           for (const auto &order : order_by_) {
-             Value a_value, b_value;
-             ValueListTuple a_tuple, b_tuple;
-             ValueListTuple::make(a, tuple_specs_, a_tuple);
-             ValueListTuple::make(b, tuple_specs_, b_tuple);
-             
-             RC rc = order.first->get_value(a_tuple, a_value);
-             if (OB_FAIL(rc)) {
-               LOG_WARN("failed to get value from tuple a: %s", strrc(rc));
-               ASSERT(false,"failed to get value from tuple while sorting in order_by");
+   sort(tuples_.begin(), tuples_.end(),
+           [this]( vector<Value> *a,  vector<Value> *b) {
+             for (const auto &order : order_by_) {
+               Value a_value, b_value;
+               OrderValueListTuple a_tuple, b_tuple;
+               OrderValueListTuple::make(a, &tuple_specs_, a_tuple);
+               OrderValueListTuple::make(b, &tuple_specs_, b_tuple);
+               
+               RC rc = order.first->get_value(a_tuple, a_value);
+               if (OB_FAIL(rc)) {
+                 LOG_WARN("failed to get value from tuple a: %s", strrc(rc));
+                 ASSERT(false,"failed to get value from tuple while sorting in order_by");
+               }
+               rc = order.first->get_value(b_tuple, b_value);
+               if (OB_FAIL(rc)) {
+                 LOG_WARN("failed to get value from tuple b: %s", strrc(rc));
+                 ASSERT(false,"failed to get value from tuple while sorting in order_by");
+               }
+               int cmp_result = a_value.compare(b_value);
+               if (cmp_result != 0) {
+                 return order.second ? cmp_result < 0 : cmp_result > 0;
+               }
              }
-             rc = order.first->get_value(b_tuple, b_value);
-             if (OB_FAIL(rc)) {
-               LOG_WARN("failed to get value from tuple b: %s", strrc(rc));
-               ASSERT(false,"failed to get value from tuple while sorting in order_by");
-             }
-             int cmp_result = a_value.compare(b_value);
-             if (cmp_result != 0) {
-               return order.second ? cmp_result < 0 : cmp_result > 0;
-             }
-           }
-           return false; // equal case
-         });
+             return false; // equal case
+           });
     
     rc = dump_batch_to_file(batch_num_);
     if (OB_FAIL(rc)) {
@@ -173,6 +176,9 @@ RC OrderByPhysicalOperator::open(Trx *trx)
       return rc;
     }
     batch_num_++;
+    for(auto ptr : tuples_) {
+      delete ptr;
+    }
     tuples_.clear();
   }
   
@@ -253,7 +259,9 @@ RC OrderByPhysicalOperator::close()
       std::remove(filename.c_str());
     }
   }
-  
+  for(auto ptr : tuples_) {
+    delete ptr;
+  }
   tuples_.clear();
   current_emit_index_ = -1;
   current_loading_batch_index_ = 0;
@@ -262,7 +270,7 @@ RC OrderByPhysicalOperator::close()
 Tuple *OrderByPhysicalOperator::current_tuple()
 {
   if (current_emit_index_ < tuples_.size()) {
-    ValueListTuple::make(tuples_[current_emit_index_], tuple_specs_, current_value_list_tuple_);
+    OrderValueListTuple::make(tuples_[current_emit_index_], &tuple_specs_, current_value_list_tuple_);
     return &current_value_list_tuple_;
   }
   return nullptr;
@@ -390,7 +398,7 @@ RC OrderByPhysicalOperator::dump_batch_to_file(int batch_index)
   
   // Write each tuple
   for (const auto &tuple_values : tuples_) {
-    for (const auto &value : tuple_values) {
+    for (const auto &value : *tuple_values) {
       RC rc = serialize_value(value, ofs);
       if (OB_FAIL(rc)) {
         LOG_WARN("failed to serialize value");
@@ -406,6 +414,9 @@ RC OrderByPhysicalOperator::dump_batch_to_file(int batch_index)
 
 RC OrderByPhysicalOperator::load_next_batch()
 {
+  for(auto ptr : tuples_) {
+    delete ptr;
+  }
   tuples_.clear();
   
   string filename;
@@ -440,8 +451,8 @@ RC OrderByPhysicalOperator::load_next_batch()
   
   // Read each tuple
   for (int i = 0; i < num_tuples; i++) {
-    vector<Value> tuple_values;
-    tuple_values.reserve(record_types_.size());
+    vector<Value>* tuple_values = new vector<Value>;
+    tuple_values->reserve(record_types_.size());
     
     for (size_t j = 0; j < record_types_.size(); j++) {
       Value value;
@@ -451,7 +462,7 @@ RC OrderByPhysicalOperator::load_next_batch()
         ifs.close();
         return rc;
       }
-      tuple_values.push_back(value);
+      tuple_values->push_back(value);
     }
     
     tuples_.push_back(std::move(tuple_values));
@@ -462,13 +473,13 @@ RC OrderByPhysicalOperator::load_next_batch()
   return RC::SUCCESS;
 }
 
-int OrderByPhysicalOperator::compare_tuples(const vector<Value> &a, const vector<Value> &b)
+int OrderByPhysicalOperator::compare_tuples(vector<Value> *a, vector<Value> *b)
 {
   for (const auto &order : order_by_) {
     Value a_value, b_value;
-    ValueListTuple a_tuple, b_tuple;
-    ValueListTuple::make(a, tuple_specs_, a_tuple);
-    ValueListTuple::make(b, tuple_specs_, b_tuple);
+    OrderValueListTuple a_tuple, b_tuple;
+    OrderValueListTuple::make(a, &tuple_specs_, a_tuple);
+    OrderValueListTuple::make(b, &tuple_specs_, b_tuple);
     
     RC rc = order.first->get_value(a_tuple, a_value);
     if (OB_FAIL(rc)) {
@@ -493,7 +504,7 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
 {
   // Priority queue for k-way merge
   struct HeapNode {
-    vector<Value> tuple;
+    vector<Value>* tuple;
     int batch_index;
     
     bool operator>(const HeapNode &other) const {
@@ -527,8 +538,8 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
     
     // Load first tuple
     if (batch_tuple_counts[i] > 0) {
-      vector<Value> tuple_values;
-      tuple_values.reserve(record_types_.size());
+      vector<Value>* tuple_values = new vector<Value>;
+      tuple_values->reserve(record_types_.size());
       
       for (size_t j = 0; j < record_types_.size(); j++) {
         Value value;
@@ -537,7 +548,7 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
           LOG_WARN("failed to deserialize value from batch %d", i);
           return rc;
         }
-        tuple_values.push_back(value);
+        tuple_values->push_back(value);
       }
       
       pq.push({tuple_values, i});
@@ -547,7 +558,7 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
   
   // Merge all batches and write to new batch files
   merged_batch_num_ = 0;
-  vector<vector<Value>> merged_tuples;
+  vector<vector<Value>*> merged_tuples;
   merged_tuples.reserve(batch_size_);
   
   while (!pq.empty()) {
@@ -572,7 +583,7 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
       
       // Write each tuple
       for (const auto &tuple_values : merged_tuples) {
-        for (const auto &value : tuple_values) {
+        for (const auto &value : *tuple_values) {
           RC rc = serialize_value(value, ofs);
           if (OB_FAIL(rc)) {
             LOG_WARN("failed to serialize value in merged file");
@@ -584,14 +595,17 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
       
       ofs.close();
       merged_batch_num_++;
+      for (auto ptr : merged_tuples) {
+        delete ptr;
+      }
       merged_tuples.clear();
     }
     
     // Load next tuple from the same batch if available
     int batch_idx = node.batch_index;
     if (batch_current_indices[batch_idx] < batch_tuple_counts[batch_idx]) {
-      vector<Value> tuple_values;
-      tuple_values.reserve(record_types_.size());
+      vector<Value>* tuple_values = new vector<Value>;
+      tuple_values->reserve(record_types_.size());
       
       for (size_t j = 0; j < record_types_.size(); j++) {
         Value value;
@@ -600,7 +614,7 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
           LOG_WARN("failed to deserialize value from batch %d", batch_idx);
           return rc;
         }
-        tuple_values.push_back(value);
+        tuple_values->push_back(value);
       }
       
       pq.push({tuple_values, batch_idx});
@@ -624,7 +638,7 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
     
     // Write each tuple
     for (const auto &tuple_values : merged_tuples) {
-      for (const auto &value : tuple_values) {
+      for (const auto &value : *tuple_values) {
         RC rc = serialize_value(value, ofs);
         if (OB_FAIL(rc)) {
           LOG_WARN("failed to serialize value in merged file");
@@ -633,6 +647,11 @@ RC OrderByPhysicalOperator::merge_sorted_batches_to_file()
         }
       }
     }
+
+    for (auto ptr : merged_tuples) {
+      delete ptr;
+    }
+    merged_tuples.clear();
     
     ofs.close();
     merged_batch_num_++;
