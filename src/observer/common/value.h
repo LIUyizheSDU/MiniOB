@@ -43,7 +43,7 @@ public:
   ~Value() { reset(); }
 
   Value(AttrType attr_type, char *data, int length = 4) : attr_type_(attr_type) { this->set_data(data, length); }
-
+  bool operator==(const Value &other) const { return this->compare(other) == 0; }
   explicit Value(int val);
   explicit Value(float val);
   explicit Value(bool val);
@@ -150,3 +150,44 @@ private:
   /// 是否申请并占有内存, 目前对于 CHARS 类型 own_data_ 为true, 其余类型 own_data_ 为false
   bool own_data_ = false;
 };
+
+
+//在 Value 类定义后面添加
+namespace std {
+  template<>
+  struct hash<Value> {
+    std::size_t operator()(const Value& value) const {
+      switch (value.attr_type()) {
+        case AttrType::INTS: {
+          return std::hash<int>()(value.get_int());
+        }
+        case AttrType::FLOATS: {
+          float fval = value.get_float();
+          return std::hash<int>()(*reinterpret_cast<const int*>(&fval));
+        }
+        case AttrType::BOOLEANS: {
+          return std::hash<bool>()(value.get_boolean());
+        }
+        case AttrType::CHARS: {
+          std::string str = value.get_string();
+          return std::hash<std::string>()(str);
+        }
+        case AttrType::DATES: {
+          return std::hash<int>()(value.get_int());
+        }
+        case AttrType::TEXTS: {
+          const char* data = value.data();
+          std::string str(data, std::min(value.length(), 100));
+          return std::hash<std::string>()(str);
+        }
+        case AttrType::NULLS: {
+          return std::hash<int>()(0);
+        }
+        case AttrType::UNDEFINED:
+        default: {
+          return 0;
+        }
+      }
+    }
+  };
+} // namespace std

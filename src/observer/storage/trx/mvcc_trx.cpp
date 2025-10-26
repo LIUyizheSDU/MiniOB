@@ -18,6 +18,12 @@ See the Mulan PSL v2 for more details. */
 #include "storage/trx/mvcc_trx_log.h"
 #include "common/lang/algorithm.h"
 #include "storage/index/index.h"
+#include "unordered_map"
+#include "unordered_set"
+
+unordered_map<int,unordered_set<Value>> unique_map;
+
+
 MvccTrxKit::~MvccTrxKit()
 {
   vector<Trx *> tmp_trxes;
@@ -131,8 +137,14 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
 
   begin_field.set_int(record, -trx_id_);
   end_field.set_int(record, trx_kit_.max_trx_id());
-
-  RC rc = table->insert_record_without_index(record, values);
+  pair<int,Value> p;
+  p.first=trx_id_;
+  RID r = record.rid();
+  RC rc = table->insert_record_without_index(record, r,values,p,unique_map);
+  if(rc!=RC::SUCCESS) {
+    return rc;
+  }
+  unique_map[trx_id_].insert(p.second);
 
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record into table. rc=%s", strrc(rc));
@@ -200,6 +212,23 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
 RC MvccTrx::update_record(
     Table *table, Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
 {
+  int len1 = old_record.len();
+  int len2 = new_record.len();
+  if (len1 != len2) {
+    LOG_WARN("cannot update record with different length. old len=%d, new len=%d", len1, len2);
+    return RC::INVALID_ARGUMENT;
+  }
+  bool equal = true;
+  for(int i=8;i<len1;i++) {
+    if(new_record.data()[i]!=old_record.data()[i]) {
+      equal=false;
+      break;
+    }
+  }
+  if(equal) {
+    LOG_TRACE("no need to update record as the new record is same as old record. rid=%s", old_record.rid().to_string().c_str());
+    return RC::SUCCESS;
+  }
   RC rc = RC::SUCCESS;
   rc    = table->record2values(new_record, right_values);
   if (rc != RC::SUCCESS) {
@@ -236,11 +265,15 @@ RC MvccTrx::update_record(
     LOG_WARN("failed to delete old record. rc=%s", strrc(rc));
     return rc;
   }
-  rc = table->insert_record_without_index(new_record, right_values);
+  pair<int,Value> p;
+  p.first=trx_id_;
+  RID old = old_record.rid();
+  rc = table->insert_record_without_index(new_record,old ,right_values,p,unique_map);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert new record. rc=%s", strrc(rc));
     return rc;
   }
+  unique_map[trx_id_].insert(p.second);
   // for (Index *idx : table->engine()->get_indexes()) {
   //   rc = idx->delete_entry(new_record.data(), &new_record.rid(), right_values);
   //   if (OB_FAIL(rc)) {

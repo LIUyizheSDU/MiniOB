@@ -9,10 +9,15 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details. */
 
 #pragma once
-
+#include "unordered_map"
+#include "unordered_set"
 #include "common/types.h"
 #include "common/lang/functional.h"
 #include "storage/table/table_meta.h"
+#include "unordered_map"
+#include "unordered_set"
+using std::unordered_map;
+using std::unordered_set;
 
 struct RID;
 class Record;
@@ -37,9 +42,7 @@ public:
   virtual ~TableEngine() = default;
 
   virtual RC insert_record(Record &record,vector<Value>& values)                                                        = 0;
-  virtual RC insert_record_without_index(Record &record,vector<Value>& values)  {
-    return RC::UNIMPLEMENTED;
-  }
+  virtual RC insert_record_without_index(Record &record,RID old,vector<Value>& values,pair<int,Value>& p,unordered_map<int,unordered_set<Value>>& unique_map) = 0;  
   virtual RC delete_record(const Record &record,vector<Value>& values)                                                  = 0;
   virtual RC update_record(const Record &old_record,  Record &new_record,vector<Value>& old_values,vector<Value>&new_values)                        = 0;
   virtual RC insert_record_with_trx(Record &record, Trx *trx)                                     = 0;

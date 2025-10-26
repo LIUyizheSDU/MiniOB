@@ -37,6 +37,9 @@ public:
   {
     return RC::UNIMPLEMENTED;
   }
+  RC insert_record_without_index(Record &record,RID old,vector<Value>& values,pair<int,Value>& p,unordered_map<int,unordered_set<Value>>& unique_map) {
+    return RC::UNIMPLEMENTED;
+  }
   RC get_record(const RID &rid, Record &record) override { return RC::UNIMPLEMENTED; }
 
   RC create_index(Trx *trx,const vector<const FieldMeta *> &field_metas, const char *index_name,bool is_unique) override { return RC::UNIMPLEMENTED; }

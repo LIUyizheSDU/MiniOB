@@ -55,6 +55,7 @@ public:
 public:
   void      to_json(Json::Value &json_value) const;
   static RC from_json(const TableMeta &table, const Json::Value &json_value, IndexMeta &index);
+  vector<string> fields() const { return fields_; }
 
 protected:
   string name_;   // index's name
