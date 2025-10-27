@@ -140,11 +140,6 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
   pair<int,Value> p;
   p.first=trx_id_;
   RID r = record.rid();
-  RC rc = table->insert_record_without_index(record, r,values,p,unique_map);
-  if(rc!=RC::SUCCESS) {
-    return rc;
-  }
-  unique_map[trx_id_].insert(p.second);
   for (Index *idx : table->engine()->get_indexes()) {
     RC rc2 = idx->insert_entry(record.data(), &record.rid(), values);
     if (OB_FAIL(rc2)) {
@@ -152,6 +147,12 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
       return rc2;
     }
   }
+  RC rc = table->insert_record_without_index(record, r,values,p,unique_map);
+  if(rc!=RC::SUCCESS) {
+    return rc;
+  }
+  unique_map[trx_id_].insert(p.second);
+  
 
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert record into table. rc=%s", strrc(rc));
@@ -205,13 +206,13 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
       trx_id_, table->table_id(), record.rid().to_string().c_str(), record.len(), strrc(rc));
 
   operations_.push_back(Operation(Operation::Type::DELETE, table, record.rid(),record,record));
-  // for(Index* idx: table->engine()->get_indexes())
-  // {
-  //   rc = idx->delete_entry(record.data(),&record.rid(), values);
-  //   if(OB_FAIL(rc)) {
-  //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-  //   }
-  // }
+  for(Index* idx: table->engine()->get_indexes())
+  {
+    rc = idx->delete_entry(record.data(),&record.rid(), values);
+    if(OB_FAIL(rc)) {
+      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+    }
+  }
 
   return RC::SUCCESS;
 }
@@ -268,13 +269,13 @@ RC MvccTrx::update_record(
   //   }
   // }
   rc = delete_record(table,old_record, left_values);
-    for (Index *idx : table->engine()->get_indexes()) {
-    rc = idx->delete_entry(old_record.data(), &old_record.rid(), left_values);
-    if (OB_FAIL(rc)) {
-      LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-    }
-  }
-  operations_.pop_back();
+  // for (Index *idx : table->engine()->get_indexes()) {
+  //   rc = idx->delete_entry(old_record.data(), &old_record.rid(), left_values);
+  //   if (OB_FAIL(rc)) {
+  //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
+  //   }
+  // }
+  //operations_.pop_back();
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to delete old record. rc=%s", strrc(rc));
     return rc;
@@ -282,14 +283,15 @@ RC MvccTrx::update_record(
   pair<int,Value> p;
   p.first=trx_id_;
   RID old = old_record.rid();
-  rc = table->insert_record_without_index(new_record,old ,right_values,p,unique_map);
-  for (Index *idx : table->engine()->get_indexes()) {
+   for (Index *idx : table->engine()->get_indexes()) {
     RC rc2 = idx->insert_entry(new_record.data(), &new_record.rid(), right_values);
     if (OB_FAIL(rc2)) {
       LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
       return rc2;
     }
   }
+  rc = table->insert_record_without_index(new_record,old ,right_values,p,unique_map);
+ 
   //rc = table->insert_record(new_record, right_values);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert new record. rc=%s", strrc(rc));
@@ -468,19 +470,19 @@ RC MvccTrx::commit_with_trx_id(int32_t commit_xid)
         ASSERT(rc == RC::SUCCESS, "failed to get record while committing. rid=%s, rc=%s",
                rid.to_string().c_str(), strrc(rc));
         
-        vector<Value> values;
-        rc = table->record2values(operation.old_record(), values);
-        if (rc != RC::SUCCESS) {
-          LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
-          return rc;
-        }
-        for (Index *idx : table->engine()->get_indexes()) {
-          RC rc2 = idx->delete_entry(operation.old_record().data(), &operation.old_record().rid(), values);
-          if (OB_FAIL(rc2)) {
-            LOG_WARN("failed to delete index entry. rc=%s", strrc(rc2));
-            return rc2;
-          }
-        }
+        // vector<Value> values;
+        // rc = table->record2values(operation.old_record(), values);
+        // if (rc != RC::SUCCESS) {
+        //   LOG_WARN("failed to convert record to values. rc=%s", strrc(rc));
+        //   return rc;
+        // }
+        // for (Index *idx : table->engine()->get_indexes()) {
+        //   RC rc2 = idx->delete_entry(operation.old_record().data(), &operation.old_record().rid(), values);
+        //   if (OB_FAIL(rc2)) {
+        //     LOG_WARN("failed to delete index entry. rc=%s", strrc(rc2));
+        //     return rc2;
+        //   }
+        // }
         
       } break;
        case Operation::Type::UPDATE: {
