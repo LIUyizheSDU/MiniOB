@@ -1604,6 +1604,65 @@ MemPoolItem::item_unique_ptr BplusTreeHandler::make_key(const char *record_data,
   return key;
 }
 
+RC BplusTreeHandler::check_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid,bool is_unique, vector<Value> &values) {
+
+  if (record_data == nullptr || rid == nullptr) {
+    LOG_WARN("Invalid arguments, key is empty or rid is empty");
+    return RC::INVALID_ARGUMENT;
+  }
+
+  MemPoolItem::item_unique_ptr pkey = make_key(record_data,field_metas, *rid,values);
+  if (pkey == nullptr) {
+    LOG_WARN("Failed to alloc memory for key.");
+    return RC::NOMEM;
+  }
+
+  RC rc = RC::SUCCESS;
+
+  BplusTreeMiniTransaction mtr(*this, &rc);
+
+  char *key = static_cast<char *>(pkey.get());
+
+  if(is_unique)
+  {
+
+    bool have_null = false;
+    for (int i = 0; i < field_metas.size(); i++) {
+      if (values[i].attr_type() == AttrType::NULLS) {
+        have_null = true;
+        break;
+      }
+    }
+    if(!have_null)
+    {
+      list<RID> rids;
+      rc = get_entry(key+sizeof(int), file_header_.key_length-sizeof(int), rids, 0, values);
+      if (OB_FAIL(rc)) {
+        LOG_WARN("failed to get entry before insert. rc=%s", strrc(rc));
+        return rc;
+      }
+      if(!rids.empty())
+      {
+        
+        if(rids.size()==1 && rids.front()==*rid)
+        {
+          return RC::SUCCESS;
+        }
+        // for(RID & rid:rids) {
+         
+
+        // }
+
+        LOG_TRACE("entry exists in unique index");
+        return RC::UNIQUE_KEY_VIOLATION;
+      }
+    }
+    
+  }
+  return RC::SUCCESS;
+
+}
+
 RC BplusTreeHandler::insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid,bool is_unique, vector<Value> &values)
 {
   if (record_data == nullptr || rid == nullptr) {

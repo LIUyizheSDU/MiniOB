@@ -19,7 +19,10 @@ See the Mulan PSL v2 for more details. */
 #include "common/types.h"
 #include "common/lang/span.h"
 #include "common/lang/functional.h"
-
+#include "unordered_map"
+#include "unordered_set"
+using std::unordered_map;
+using std::unordered_set;
 struct RID;
 class Record;
 class DiskBufferPool;
@@ -97,6 +100,7 @@ public:
    * @param record[in/out] 传入的数据包含具体的数据，插入成功会通过此字段返回RID
    */
   RC insert_record(Record &record, vector<Value> &values);
+  RC insert_record_without_index(Record &record,RID old, vector<Value> &values,pair<int,Value>& p,unordered_map<int,unordered_set<Value>>& unique_map);
   RC delete_record(const Record &record, vector<Value> &values);
   RC update_record(const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values);
   RC insert_record_with_trx(Record &record, Trx *trx);
@@ -122,8 +126,8 @@ public:
    */
   RC visit_record(const RID &rid, function<bool(Record &)> visitor);
 
-  RC check_unique_index(vector<Record> &old_records,vector<Record> &new_records,int& nums);
-  RC rollback_unique_index(vector<Record> &old_records,vector<Record> &new_records,int nums);
+  RC check_unique_index(vector<Record> &old_records,vector<Record> &new_records,int& nums,vector<bool>& undelete_flags);
+  RC rollback_unique_index(vector<Record> &old_records,vector<Record> &new_records,int nums,vector<bool>& undelete_flags);
   RC dump_text(TextData *data) const;
   RC load_text(TextData *data) const;
   string text_data_file() const;

@@ -28,6 +28,7 @@ public:
   ~HeapTableEngine() override;
 
   RC insert_record(Record &record, vector<Value> &values) override;
+  RC insert_record_without_index(Record &record,RID old,vector<Value>& values,pair<int,Value>& p,unordered_map<int,unordered_set<Value>>& unique_map)override;
   RC delete_record(const Record &record, vector<Value> &values) override;
   RC update_record(const Record &old_record,  Record &new_record, vector<Value> &old_values, vector<Value> &new_values) override;
   RC insert_record_with_trx(Record &record, Trx *trx) override { return RC::UNSUPPORTED; }

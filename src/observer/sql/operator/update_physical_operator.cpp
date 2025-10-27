@@ -46,6 +46,10 @@ RC UpdatePhysicalOperator::open(Trx *trx)
   }
 
   child->close();
+  if(rc != RC::RECORD_EOF) {
+    LOG_WARN("failed to get all records from child operator: %s", strrc(rc));
+    return rc;
+  }
 
   // return RC::UNIMPLEMENTED;
   if(records_.empty()) {
@@ -127,10 +131,10 @@ RC UpdatePhysicalOperator::open(Trx *trx)
   records2 = records_;
   records3 = records_;
   int nums=0;
-  
-  rc = table_->check_unique_index(records_, new_records,nums);
+  vector<bool> undelete_flags(records_.size(), false);
+  rc = table_->check_unique_index(records_, new_records,nums,undelete_flags);
   nums = nums -1;
-  table_->rollback_unique_index(records2, new_records2,nums);
+  table_->rollback_unique_index(records2, new_records2,nums,undelete_flags);
   if (rc != RC::SUCCESS) {
     LOG_WARN("unique index check failed: %s", strrc(rc));
     return rc;

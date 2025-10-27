@@ -220,6 +220,7 @@ RC Table::open(Db *db, const char *meta_file, const char *base_dir)
 }
 
 RC Table::insert_record(Record &record, vector<Value> &values) { return engine_->insert_record(record, values); }
+RC Table::insert_record_without_index(Record &record, RID old,vector<Value> &values,pair<int,Value>& p,unordered_map<int,unordered_set<Value>>& unique_map) { return engine_->insert_record_without_index(record, old,values,p,unique_map); }
 
 RC Table::update_record(
     const Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
@@ -455,7 +456,7 @@ RC Table::record2values(const Record &record, vector<Value> &values)
   return engine_->record_to_values(record, values);
 }
 
-RC Table::check_unique_index(vector<Record> &old_records, vector<Record> &new_records, int &nums)
+RC Table::check_unique_index(vector<Record> &old_records, vector<Record> &new_records, int &nums,vector<bool>& undelete_flags)
 {
   nums  = 0;
   RC rc = RC::SUCCESS;
@@ -474,9 +475,10 @@ RC Table::check_unique_index(vector<Record> &old_records, vector<Record> &new_re
      
       rc = index->delete_entry(old_records[nums].data(), &old_records[nums].rid(), left_values);
       if (rc != RC::SUCCESS) {
-        abort();//不该发生
+        //abort();//不该发生
+        undelete_flags[nums]=true;
         LOG_WARN("failed to delete index entry. rc=%s", strrc(rc));
-        return rc;
+        //return rc;
       }
 
     }
@@ -507,7 +509,7 @@ RC Table::check_unique_index(vector<Record> &old_records, vector<Record> &new_re
   
   return rc;
 }
-RC Table::rollback_unique_index(vector<Record> &old_records, vector<Record> &new_records, int nums) {
+RC Table::rollback_unique_index(vector<Record> &old_records, vector<Record> &new_records, int nums,vector<bool>& undelete_flags) {
   int i =0;
   RC rc = RC::SUCCESS;
   for (i = nums; i >=0; i--) {
@@ -530,6 +532,9 @@ RC Table::rollback_unique_index(vector<Record> &old_records, vector<Record> &new
     }
   }
   for (i=(int)old_records.size()-1;i>=0;i--) {
+    if(undelete_flags[i]) {
+      continue;
+    }
     for (Index *index : engine_->get_indexes()) {
       if (!index->index_meta().is_unique()) {
         continue;

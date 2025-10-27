@@ -38,6 +38,55 @@ HeapTableEngine::~HeapTableEngine()
 
   LOG_INFO("Table has been closed: %s", table_meta_->name());
 }
+RC HeapTableEngine::insert_record_without_index(Record &record,RID old, vector<Value> &values,pair<int,Value>& p,unordered_map<int,unordered_set<Value>>& unique_map)
+{
+  for(int i=0;i<values.size();i++) {
+    if(values[i].length()>65535) {
+      return RC::INVALID_ARGUMENT;
+    }
+  }
+  RC rc = RC::SUCCESS;
+  rc    = record_handler_->insert_record(record.data(), table_meta_->record_size(), &record.rid());
+  if (rc != RC::SUCCESS) {
+    LOG_ERROR("Insert record failed. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+    return rc;
+  }
+  for(Index* index_: indexes_) {
+    if(index_->index_meta().is_unique()) {
+      ASSERT(index_->index_meta().fields().size()==1,"unique index only support one field here");
+      string name = index_->index_meta().fields()[0];
+      const FieldMeta* field_meta = table_meta_->field(name.c_str());
+      p.second = values[field_meta->field_id()];
+      if(unique_map[p.first].find(p.second)!=unique_map[p.first].end()) {
+        rc = RC::UNIQUE_KEY_VIOLATION;
+        return rc;
+      }
+      rc = index_->check_entry(record.data(), &old, values);
+      if(rc==RC::SUCCESS) {
+        return rc;
+      }
+      break;
+    }
+  }
+  // rc = insert_entry_of_indexes(record.data(), record.rid(), values);  // 插入索引数据
+  // RC rc2;
+  // if (rc != RC::SUCCESS) {  // 可能出现了键值重复
+  //   if(rc!=RC::UNIQUE_KEY_VIOLATION)
+  //   {
+  //     rc2 = delete_entry_of_indexes(record.data(), record.rid(),values, false /*error_on_not_exists*/);
+  //     if (rc2 != RC::SUCCESS) {
+  //       LOG_ERROR("Failed to rollback index data when insert index entries failed. table name=%s, rc=%d:%s",
+  //                 table_meta_->name(), rc2, strrc(rc2));
+  //     }
+  //   }
+  //   rc2 = record_handler_->delete_record(&record.rid());
+  //   if (rc2 != RC::SUCCESS) {
+  //     LOG_PANIC("Failed to rollback record data when insert index entries failed. table name=%s, rc=%d:%s",
+  //               table_meta_->name(), rc2, strrc(rc2));
+  //   }
+  // }
+  return rc;
+}
 RC HeapTableEngine::insert_record(Record &record, vector<Value> &values)
 {
   for(int i=0;i<values.size();i++) {

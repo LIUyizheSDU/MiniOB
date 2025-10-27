@@ -61,6 +61,10 @@ public:
    */
   virtual RC insert_entry(const char *record, const RID *rid, vector<Value> &values) = 0;
 
+  virtual RC check_entry(const char *record, const RID *rid, vector<Value> &values) {
+    return RC::UNIMPLEMENTED;
+  }
+
   /**
    * @brief 删除一条数据
    *
