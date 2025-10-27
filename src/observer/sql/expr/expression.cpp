@@ -90,8 +90,25 @@ bool has_type(Expression *expr, ExprType type)
   } else if (expr->type() == ExprType::ARITHMETIC) {
     auto arith_expr = static_cast<ArithmeticExpr *>(expr);
     return has_type(arith_expr->left_ptr(), type) || has_type(arith_expr->right_ptr(), type);
+  } else if (expr->type() == ExprType::ALIAS) {
+    auto alias_expr = static_cast<AliasExpr *>(expr);
+    return has_type(alias_expr->child_ptr(), type);
   }
   return false;
+}
+
+bool is_field_based(Expression *expr)
+{
+  if(expr == nullptr) {
+    return false;
+  } else if(expr->type()==ExprType::FIELD) {
+    return true;
+  } else if (expr->type()==ExprType::ALIAS) {
+    auto alias_expr = static_cast<AliasExpr *>(expr);
+    return is_field_based(alias_expr->child_ptr());
+  } else {
+    return false;
+  }
 }
 
 RC FieldExpr::get_value(const Tuple &tuple, Value &value) const

@@ -700,6 +700,7 @@ public:
   int value_length() const override { return child_->value_length(); }
 
   unique_ptr<Expression> &child() { return child_; }
+  Expression             *child_ptr() const { return child_.get(); }
 
   unique_ptr<Expression> copy() const override
   {

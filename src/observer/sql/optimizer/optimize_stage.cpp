@@ -27,6 +27,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/optimizer/cascade/optimizer.h"
 #include "sql/optimizer/optimizer_utils.h"
 #include "sql/stmt/create_table_stmt.h"
+#include "sql/stmt/create_view_stmt.h"
 
 using namespace std;
 using namespace common;
@@ -152,6 +153,26 @@ RC OptimizeStage::create_logical_plan(SQLStageEvent *sql_event, unique_ptr<Logic
       return RC::UNIMPLEMENTED;
     }
     
+  }
+  else if (stmt->type() == StmtType::CREATE_VIEW) {
+    // CreateViewStmt 需要特殊处理它的 select_stmt
+    CreateViewStmt *create_view_stmt = dynamic_cast<CreateViewStmt *>(stmt);
+    unique_ptr<SelectStmt>& select_stmt = create_view_stmt->select_stmt();
+    unique_ptr<LogicalOperator> select_logical_operator;
+    RC rc = logical_plan_generator_.create(select_stmt.get(), select_logical_operator);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to create logical plan for select statement in create view. rc=%s", strrc(rc));
+      return rc;
+    }
+    unique_ptr<PhysicalOperator> select_physical_operator;
+    rc = physical_plan_generator_.create(*select_logical_operator, select_physical_operator, sql_event->session_event()->session());
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to create physical plan for select statement in create view. rc=%s", strrc(rc));
+      return rc;
+    }
+    create_view_stmt->physical_operator() = std::move(select_physical_operator);
+    // 这里不需要再生成逻辑计划了，直接返回
+    return RC::UNIMPLEMENTED;
   }
 
   return logical_plan_generator_.create(stmt, logical_operator);

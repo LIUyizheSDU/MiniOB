@@ -47,7 +47,7 @@ public:
   FilterStmt                    *having_filter() const { return having_filter_; }
   vector<pair<unique_ptr<Expression>, bool>> &order_by() { return order_by_; }
   string &base_dir()  { return base_dir_; }
-
+  
 private:
   vector<unique_ptr<Expression>> query_expressions_;
   vector<Table *>                tables_;

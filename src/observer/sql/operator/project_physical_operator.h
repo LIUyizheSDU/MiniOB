@@ -46,6 +46,7 @@ public:
   Tuple *current_tuple() override;
 
   RC tuple_schema(TupleSchema &schema) const override;
+  vector<unique_ptr<Expression>> &expressions() { return expressions_; }
 
 private:
   vector<unique_ptr<Expression>>          expressions_;

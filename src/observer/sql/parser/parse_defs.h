@@ -187,6 +187,13 @@ struct TokenizeSqlNode
   string schema_name;
 };
 
+struct CreateViewSqlNode
+{
+  std::string view_name;
+  std::vector<std::string> attrs_name;      ///< attributes
+  std::string description;
+};
+
 /**
  * @brief 描述一个create table语句
  * @ingroup SQLParser
@@ -361,6 +368,7 @@ enum SqlCommandFlag
   SCF_EXPLAIN,
   SCF_SELECT_EXPR,
   SCF_UNION,
+  SCF_CREATE_VIEW,
   SCF_TOKENIZE,  ///< 分词语句
   SCF_SET_VARIABLE,  ///< 设置变量
 };
@@ -383,6 +391,7 @@ public:
   AnalyzeTableSqlNode analyze_table;
   CreateIndexSqlNode  create_index;
   DropIndexSqlNode    drop_index;
+  CreateViewSqlNode   create_view;
   DescTableSqlNode    desc_table;
   LoadDataSqlNode     load_data;
   ExplainSqlNode      explain;

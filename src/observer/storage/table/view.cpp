@@ -1,65 +1,66 @@
+/* Copyright (c) 2021 OceanBase and/or its affiliates. All rights reserved.
+miniob is licensed under Mulan PSL v2.
+You can use this software according to the terms and conditions of the Mulan PSL v2.
+You may obtain a copy of Mulan PSL v2 at:
+         http://license.coscl.org.cn/MulanPSL2
+THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+See the Mulan PSL v2 for more details. */
 
-// #include <limits.h>
-// #include <string.h>
+//
+// Created by Soulter on 2024/11/5.
+//
 
-// #include "common/defs.h"
-// #include "common/lang/string.h"
-// #include "common/lang/span.h"
-// #include "common/lang/algorithm.h"
-// #include "common/log/log.h"
-// #include "common/global_context.h"
-// #include "storage/db/db.h"
-// #include "storage/buffer/disk_buffer_pool.h"
-// #include "storage/common/condition_filter.h"
-// #include "storage/common/meta_util.h"
-// #include "storage/index/bplus_tree_index.h"
-// #include "storage/index/index.h"
-// #include "storage/record/record_manager.h"
-// #include "storage/table/table.h"
-// #include "storage/trx/trx.h"
-// #include "storage/record/heap_record_scanner.h"
-// #include "storage/record/lsm_record_scanner.h"
-// #include "storage/table/heap_table_engine.h"
-// #include "storage/table/lsm_table_engine.h"
-// #include "table.h"
-// #include "common/null_map.h"
-// #include "storage/table/view.h"
-// #include "json/json.h"
-
-// static const Json::StaticString VIEW_NAME("view_name");
-// static const Json::StaticString VIEW_CAN_UPDATE("can_update");
-// static const Json::StaticString VIEW_SQL_STR("sql_str");
+#include "storage/record/record_manager.h"
+#include "storage/record/phy_op_record_scanner.h"
+#include <storage/table/view.h>
+#include <common/types.h>
 
 
-// RC View::create(Db *db, const char *path, const char *name, const char *base_dir, std::string sql)
-// {
+// void View::init_table_meta(const vector<FieldMeta> &fields) {
+//     std::vector<AttrInfoSqlNode> attr_infos;
 
-//     if (common::is_blank(name)) {
-//         LOG_WARN("Name cannot be empty");
-//         return RC::INVALID_ARGUMENT;
-//     }
-//     LOG_INFO("Begin to create table %s:%s", base_dir, name);
-//     RC rc = RC::SUCCESS;
-//     // 使用 table_name.table记录一个表的元数据
-//     // 判断表文件是否已经存在
-//     int fd = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-//     if (fd < 0) {
-//         if (EEXIST == errno) {
-//         LOG_ERROR("Failed to create table file, it has been created. %s, EEXIST, %s", path, strerror(errno));
-//         return RC::SCHEMA_TABLE_EXIST;
+//     size_t idx = 0;
+//     for (const auto & field : fields) {
+//         AttrInfoSqlNode attr_info;
+//         attr_info.nullable = field.nullable();
+//         if (attrs_name_.empty()) { 
+//             attr_info.name = field.name();
+//         } else attr_info.name = attrs_name_[idx];
+//         attr_info.type = field.type();
+
+//         // if (attr_info.type == AttrType::VECTORS) {
+//         //     attr_info.arr_len = field.vector_dim();
+//         // } else if (attr_info.type == AttrType::CHARS) {
+//         //     attr_info.arr_len = field.len();
+//         // } else {
+//         //     attr_info.arr_len = 1;
+//         // }
+//         attr_info.length = field.len();
+//         attr_infos.push_back(attr_info);
+
+//         // field name 不可能重复
+//         if (attrs_name_.empty()) { 
+//             field_base_table_name[field.name()] = field.table_name_;
+//         } else {
+//             attr_name_2_base_table_field_name[attrs_name_[idx]] = field.name();
+//             field_base_table_name[attrs_name_[idx]] = field.table_name_;
 //         }
-//         LOG_ERROR("Create table file failed. filename=%s, errmsg=%d:%s", path, errno, strerror(errno));
-//         return RC::IOERR_OPEN;
+
+//         idx += 1;
 //     }
-
-//     close(fd);
-
-//     fstream fs;
-//     fs.open(path, ios_base::out | ios_base::binary);
-//     if (!fs.is_open()) {
-//         LOG_ERROR("Failed to open file for write. file name=%s, errmsg=%s", path, strerror(errno));
-//         return RC::IOERR_OPEN;
-//     }
-
-//     return RC::SUCCESS;
+//     vector<string> empty_primary_keys;
+//     table_meta_.init(view_id_, view_name_.c_str(), nullptr, attr_infos, empty_primary_keys, StorageFormat::ROW_FORMAT, StorageEngine::HEAP);
 // }
+
+RC View::get_record_scanner(RecordPhysicalOperatorScanner &scanner, Trx *trx, ReadWriteMode mode) {
+    RC rc = RC::SUCCESS;
+    scanner.set_oper(std::move(operator_));
+    rc = scanner.open_oper(trx);
+    if (rc != RC::SUCCESS) {
+        LOG_WARN("View: failed to open operator: %s", strrc(rc));
+        return rc;
+    }
+    return rc;
+} 

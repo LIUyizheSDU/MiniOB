@@ -125,7 +125,7 @@ WITH                                    RETURN_TOKEN(WITH);
 PARSER                                  RETURN_TOKEN(PARSER);
 MATCH                                   RETURN_TOKEN(MATCH);
 AGAINST                                 RETURN_TOKEN(AGAINST);
-
+VIEW                                    RETURN_TOKEN(VIEW);
 ORDER{WHITE_SPACE}BY                    RETURN_TOKEN(ORDER_BY);
 ASC                                     RETURN_TOKEN(ASC);                                   
 JOIN                                    RETURN_TOKEN(JOIN);

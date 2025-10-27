@@ -294,6 +294,34 @@ Table *Db::find_table(int32_t table_id) const
   return nullptr;
 }
 
+
+RC Db::add_view(const char *view_name, const vector<string> attrs_name, const char *view_description)
+{
+  if (common::is_blank(view_name)) {
+    LOG_ERROR("Failed to add view, view name cannot be empty.");
+    return RC::INVALID_ARGUMENT;
+  }
+
+  if (opened_views_.count(view_name) != 0) {
+    LOG_ERROR("Failed to add view, view name has been opened before.");
+    return RC::SCHEMA_TABLE_EXIST;
+  }
+
+  View *view = new View(view_name, attrs_name, view_description, next_view_id_++);
+  opened_views_[view_name] = view;
+  LOG_INFO("Successfully added a new view (%s).", view_name);
+  return RC::SUCCESS;
+}
+
+View* Db::find_view(const char *view_name) const
+{
+  unordered_map<string, View *>::const_iterator iter = opened_views_.find(view_name);
+  if (iter != opened_views_.end()) {
+    return iter->second;
+  }
+  return nullptr;
+}
+
 RC Db::open_all_tables()
 {
   vector<string> table_meta_files;
