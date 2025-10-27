@@ -32,6 +32,7 @@ public:
   RC close();
 
   RC insert_entry(const char *record, const RID *rid, vector<Value> &values) override;
+  RC check_entry(const char *record, const RID *rid, vector<Value> &values) override;
   RC delete_entry(const char *record, const RID *rid, vector<Value> &values) override;
   RC check_fields() ;
  

@@ -107,6 +107,17 @@ RC BplusTreeIndex::insert_entry(const char *record, const RID *rid, vector<Value
   return index_handler_.insert_entry(record,field_metas_, rid, index_meta_.is_unique(), values);
 }
 
+RC BplusTreeIndex::check_entry(const char *record, const RID *rid, vector<Value> &values)
+{
+  // int offset = 0;
+  // for (const FieldMeta *meta : field_metas_) {
+  //   offset += meta->len();
+  // }
+  //return index_handler_.insert_entry(record + field_metas_.offset(), rid);
+  check_fields();
+  return index_handler_.check_entry(record,field_metas_, rid, index_meta_.is_unique(), values);
+}
+
 RC BplusTreeIndex::delete_entry(const char *record, const RID *rid, vector<Value> &values)
 {
   check_fields();

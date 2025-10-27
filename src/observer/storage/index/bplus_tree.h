@@ -547,6 +547,8 @@ public:
    */
   RC insert_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, bool is_unique, vector<Value> &values);
 
+  RC check_entry(const char *record_data, vector<const FieldMeta *> &field_metas, const RID *rid, bool is_unique ,vector<Value> &values);
+
   /**
    * @brief 从IndexHandle句柄对应的索引中删除一个值为（user_key，rid）的索引项
    * @return RECORD_INVALID_KEY 指定值不存在
