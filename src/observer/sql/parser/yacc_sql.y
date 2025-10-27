@@ -653,6 +653,22 @@ insert_stmt:        /*insert   语句的语法解析树*/
       reverse($$->insertion.values.begin(), $$->insertion.values.end());
       delete $6;
     }
+    | INSERT INTO ID LBRACE attr_list RBRACE VALUES LBRACE value value_list RBRACE 
+    {
+      $$ = new ParsedSqlNode(SCF_INSERT);
+      $$->insertion.relation_name = $3;
+      if ($10 != nullptr) {
+        $$->insertion.values.swap(*$10);
+        delete $10;
+      }
+      $$->insertion.values.emplace_back(*$9);
+      reverse($$->insertion.values.begin(), $$->insertion.values.end());
+      delete $9;
+
+      $$->insertion.attr_names.swap(*$5);
+      delete $5;
+
+    }
     ;
 
 value_list:

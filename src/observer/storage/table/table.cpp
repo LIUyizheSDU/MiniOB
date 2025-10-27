@@ -298,6 +298,71 @@ RC               Table::modify_record(
 
   return rc;
 }
+RC Table::make_record(int value_num, const Value *values, vector<string> &attrs, Record &record)
+{
+  RC rc = RC::SUCCESS;
+  int   record_size = table_meta_.record_size();
+  char *record_data = (char *)malloc(record_size);
+  memset(record_data, 0, record_size);
+  NullMap null_map(0);
+  vector<bool>mp(table_meta_.field_num(),true);
+  for(int i=0;i<attrs.size();i++) {
+    const FieldMeta *field = table_meta_.field(attrs[i].c_str());
+    mp[field->field_id()]=false;
+    const Value     &value = values[i];
+    if (value.attr_type() == AttrType::NULLS) {
+      // 如果是NULL类型，直接跳过
+      if (!field->nullable()) {
+        LOG_WARN("Field %s does not allow NULL values", field->name());
+        free(record_data);
+        return RC::INVALID_ARGUMENT;
+      }
+      null_map.set_null(field->field_id());
+      continue;
+    }
+    if (field->type() != value.attr_type()) {
+      Value real_value;
+      rc = Value::cast_to(value, field->type(), real_value);
+      if (OB_FAIL(rc)) {
+        LOG_WARN("failed to cast value. table name:%s,field name:%s,value:%s ",
+            table_meta_.name(), field->name(), value.to_string().c_str());
+        break;
+      }
+      rc = set_value_to_record(record_data, real_value, field);
+    } else {
+      rc = set_value_to_record(record_data, value, field);
+    }
+    if (OB_FAIL(rc)) {
+      LOG_WARN("failed to make record. table name:%s", table_meta_.name());
+      free(record_data);
+      return rc;
+    }
+
+  }
+  for(int i=table_meta_.sys_field_num();i<table_meta_.field_num()-1;i++) {
+    if(mp[i]) {
+      const FieldMeta *field = table_meta_.field(i);
+      if(!field->nullable()) {
+        LOG_WARN("Field %s does not allow NULL values", field->name());
+        free(record_data);
+        return RC::INVALID_ARGUMENT;
+      }
+      null_map.set_null(field->field_id());
+    }
+  }
+  Value null_value;
+  null_value.set_int(null_map.bits());
+  const FieldMeta *null_field = table_meta_.field(table_meta_.field_num() - 1);
+  rc                          = set_value_to_record(record_data, null_value, null_field);
+  if (OB_FAIL(rc)) {
+    LOG_WARN("failed to set null bitmap. table name:%s", table_meta_.name());
+    free(record_data);
+    return rc;
+  }
+  record.set_data_owner(record_data, record_size);
+  return RC::SUCCESS;
+
+}
 RC Table::make_record(int value_num, const Value *values, Record &record)
 {
   RC rc = RC::SUCCESS;

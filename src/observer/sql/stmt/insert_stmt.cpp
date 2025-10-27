@@ -17,8 +17,8 @@ See the Mulan PSL v2 for more details. */
 #include "storage/db/db.h"
 #include "storage/table/table.h"
 
-InsertStmt::InsertStmt(Table *table, const Value *values, int value_amount)
-    : table_(table), values_(values), value_amount_(value_amount)
+InsertStmt::InsertStmt(Table *table, const Value *values, int value_amount, vector<string> &attr_names)
+    : table_(table), values_(values), value_amount_(value_amount), attr_names_(attr_names)
 {}
 
 RC InsertStmt::create(Db *db, const InsertSqlNode &inserts, Stmt *&stmt)
@@ -42,18 +42,23 @@ RC InsertStmt::create(Db *db, const InsertSqlNode &inserts, Stmt *&stmt)
       return RC::INVALID_ARGUMENT;
     }
   }
+  if (inserts.attr_names.size() && inserts.attr_names.size() != inserts.values.size()) {
+    LOG_WARN("attribute names size and values size mismatch. attr names size=%d, values size=%d",
+             static_cast<int>(inserts.attr_names.size()), static_cast<int>(inserts.values.size()));
+    return RC::INVALID_ARGUMENT;
+  }
 
   // check the fields number
   const Value     *values     = inserts.values.data();
   const int        value_num  = static_cast<int>(inserts.values.size());
   const TableMeta &table_meta = table->table_meta();
   const int        field_num  = table_meta.field_num() - table_meta.sys_field_num();
-  if (field_num != value_num+1) { // +1 for null bitmap
+  if (inserts.attr_names.empty() && field_num != value_num+1) { // +1 for null bitmap
     LOG_WARN("schema mismatch. value num=%d, field num in schema=%d", value_num, field_num);
     return RC::SCHEMA_FIELD_MISSING;
   }
 
   // everything alright
-  stmt = new InsertStmt(table, values, value_num);
+  stmt = new InsertStmt(table, values, value_num,const_cast<vector<string>&>(inserts.attr_names));
   return RC::SUCCESS;
 }

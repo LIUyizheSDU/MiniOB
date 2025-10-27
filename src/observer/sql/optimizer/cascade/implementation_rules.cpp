@@ -98,7 +98,8 @@ void LogicalInsertToInsert::transform(OperatorNode* input,
 
   Table                  *table           = insert_oper->table();
   vector<Value>          &values          = insert_oper->values();
-  auto insert_phy_oper = make_unique<InsertPhysicalOperator>(table, std::move(values));
+  vector<string>        &attr_names      = insert_oper->attr_names();
+  auto insert_phy_oper = make_unique<InsertPhysicalOperator>(table, std::move(values), attr_names);
 
   transformed->emplace_back(std::move(insert_phy_oper));
 }

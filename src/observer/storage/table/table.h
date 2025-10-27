@@ -81,6 +81,8 @@ public:
    */
   RC make_record(int value_num, const Value *values, Record &record);
 
+  RC make_record(int value_num, const Value *values, vector<string> &attrs, Record &record);
+
 
   /**
    * @brief 修改记录

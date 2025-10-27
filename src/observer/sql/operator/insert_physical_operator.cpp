@@ -19,24 +19,34 @@ See the Mulan PSL v2 for more details. */
 
 using namespace std;
 
-InsertPhysicalOperator::InsertPhysicalOperator(Table *table, vector<Value> &&values)
-    : table_(table), values_(std::move(values))
+InsertPhysicalOperator::InsertPhysicalOperator(Table *table, vector<Value> &&values,vector<string> &attr_names)
+    : table_(table), values_(std::move(values)), attr_names_(attr_names)
 {}
 
 RC InsertPhysicalOperator::open(Trx *trx)
 {
   Record record;
+  RC rc = RC::SUCCESS;
   for(Value& value:values_) {
     if(value.length()>65535){
       LOG_WARN("value length exceeds limit: %d", value.length());
       return RC::INVALID_ARGUMENT;
     }
   }
-  RC     rc = table_->make_record(static_cast<int>(values_.size()), values_.data(), record);
-  if (rc != RC::SUCCESS) {
-    LOG_WARN("failed to make record. rc=%s", strrc(rc));
-    return rc;
+  if(attr_names_.empty()) {
+    rc = table_->make_record(static_cast<int>(values_.size()), values_.data(), record);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to make record. rc=%s", strrc(rc));
+      return rc;
+    }
+  } else {
+    rc = table_->make_record(static_cast<int>(values_.size()), values_.data(), attr_names_, record);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to make record. rc=%s", strrc(rc));
+      return rc;
+    }
   }
+  
 
   rc = trx->insert_record(table_, record,values_);
   if (rc != RC::SUCCESS) {

@@ -392,7 +392,8 @@ RC PhysicalPlanGenerator::create_plan(InsertLogicalOperator &insert_oper, unique
 {
   Table                  *table           = insert_oper.table();
   vector<Value>          &values          = insert_oper.values();
-  InsertPhysicalOperator *insert_phy_oper = new InsertPhysicalOperator(table, std::move(values));
+  vector<string>        &attr_names      = insert_oper.attr_names();
+  InsertPhysicalOperator *insert_phy_oper = new InsertPhysicalOperator(table, std::move(values), attr_names);
   oper.reset(insert_phy_oper);
   return RC::SUCCESS;
 }
