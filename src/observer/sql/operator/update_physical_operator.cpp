@@ -46,6 +46,10 @@ RC UpdatePhysicalOperator::open(Trx *trx)
   }
 
   child->close();
+  if(rc != RC::RECORD_EOF) {
+    LOG_WARN("failed to get all records from child operator: %s", strrc(rc));
+    return rc;
+  }
 
   // return RC::UNIMPLEMENTED;
   if(records_.empty()) {

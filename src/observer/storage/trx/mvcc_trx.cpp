@@ -221,23 +221,23 @@ RC MvccTrx::delete_record(Table *table, Record &record, vector<Value> &values)
 RC MvccTrx::update_record(
     Table *table, Record &old_record, Record &new_record, vector<Value> &left_values, vector<Value> &right_values)
 {
-  int len1 = old_record.len();
-  int len2 = new_record.len();
-  if (len1 != len2) {
-    LOG_WARN("cannot update record with different length. old len=%d, new len=%d", len1, len2);
-    return RC::INVALID_ARGUMENT;
-  }
-  bool equal = true;
-  for(int i=8;i<len1;i++) {
-    if(new_record.data()[i]!=old_record.data()[i]) {
-      equal=false;
-      break;
-    }
-  }
-  if(equal) {
-    LOG_TRACE("no need to update record as the new record is same as old record. rid=%s", old_record.rid().to_string().c_str());
-    return RC::SUCCESS;
-  }
+  // int len1 = old_record.len();
+  // int len2 = new_record.len();
+  // if (len1 != len2) {
+  //   LOG_WARN("cannot update record with different length. old len=%d, new len=%d", len1, len2);
+  //   return RC::INVALID_ARGUMENT;
+  // }
+  // bool equal = true;
+  // for(int i=8;i<len1;i++) {
+  //   if(new_record.data()[i]!=old_record.data()[i]) {
+  //     equal=false;
+  //     break;
+  //   }
+  // }
+  // if(equal) {
+  //   LOG_TRACE("no need to update record as the new record is same as old record. rid=%s", old_record.rid().to_string().c_str());
+  //   return RC::SUCCESS;
+  // }
   RC rc = RC::SUCCESS;
   rc    = table->record2values(new_record, right_values);
   if (rc != RC::SUCCESS) {
