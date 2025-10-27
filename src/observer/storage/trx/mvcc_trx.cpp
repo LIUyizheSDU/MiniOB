@@ -137,21 +137,22 @@ RC MvccTrx::insert_record(Table *table, Record &record, vector<Value> &values)
 
   begin_field.set_int(record, -trx_id_);
   end_field.set_int(record, trx_kit_.max_trx_id());
-  pair<int,Value> p;
-  p.first=trx_id_;
-  RID r = record.rid();
-  for (Index *idx : table->engine()->get_indexes()) {
-    RC rc2 = idx->insert_entry(record.data(), &record.rid(), values);
-    if (OB_FAIL(rc2)) {
-      LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
-      return rc2;
-    }
-  }
-  RC rc = table->insert_record_without_index(record, r,values,p,unique_map);
+  // pair<int,Value> p;
+  // p.first=trx_id_;
+  // RID r = record.rid();
+  // for (Index *idx : table->engine()->get_indexes()) {
+  //   RC rc2 = idx->insert_entry(record.data(), &record.rid(), values);
+  //   if (OB_FAIL(rc2)) {
+  //     LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
+  //     return rc2;
+  //   }
+  // }
+  //RC rc = table->insert_record_without_index(record, r,values,p,unique_map);
+  RC rc = table->insert_record(record, values);
   if(rc!=RC::SUCCESS) {
     return rc;
   }
-  unique_map[trx_id_].insert(p.second);
+  //unique_map[trx_id_].insert(p.second);
   
 
   if (rc != RC::SUCCESS) {
@@ -280,24 +281,24 @@ RC MvccTrx::update_record(
     LOG_WARN("failed to delete old record. rc=%s", strrc(rc));
     return rc;
   }
-  pair<int,Value> p;
-  p.first=trx_id_;
-  RID old = old_record.rid();
-   for (Index *idx : table->engine()->get_indexes()) {
-    RC rc2 = idx->insert_entry(new_record.data(), &new_record.rid(), right_values);
-    if (OB_FAIL(rc2)) {
-      LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
-      return rc2;
-    }
-  }
-  rc = table->insert_record_without_index(new_record,old ,right_values,p,unique_map);
- 
+  //pair<int,Value> p;
+  //p.first=trx_id_;
+  //RID old = old_record.rid();
+  //  for (Index *idx : table->engine()->get_indexes()) {
+  //   RC rc2 = idx->insert_entry(new_record.data(), &new_record.rid(), right_values);
+  //   if (OB_FAIL(rc2)) {
+  //     LOG_WARN("failed to insert index entry. rc=%s", strrc(rc2));
+  //     return rc2;
+  //   }
+  // }
+  //rc = table->insert_record_without_index(new_record,old ,right_values,p,unique_map);
+  rc = table->insert_record(new_record, right_values);
   //rc = table->insert_record(new_record, right_values);
   if (rc != RC::SUCCESS) {
     LOG_WARN("failed to insert new record. rc=%s", strrc(rc));
     return rc;
   }
-  unique_map[trx_id_].insert(p.second);
+  //unique_map[trx_id_].insert(p.second);
   // for (Index *idx : table->engine()->get_indexes()) {
   //   rc = idx->delete_entry(new_record.data(), &new_record.rid(), right_values);
   //   if (OB_FAIL(rc)) {
