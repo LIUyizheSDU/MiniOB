@@ -16,17 +16,19 @@ See the Mulan PSL v2 for more details. */
 #include <string>
 #include "storage/table/table.h"
 #include "sql/operator/physical_operator.h"
+#include "sql/stmt/select_stmt.h"
+#include "sql/stmt/stmt.h"
 
 class RecordPhysicalOperatorScanner;
 
 class View : public Table {
  public:
-  virtual ~View() = default;
-  View(std::string view_name, std::vector<std::string> attrs_name, std::string view_definition, int32_t view_id)
-      : view_name_(std::move(view_name)),
-        view_definition_(std::move(view_definition)),
-        attrs_name_(std::move(attrs_name)),
-        view_id_(view_id) {set_view(true);}
+  virtual ~View() {
+    if(select_stmt_) {
+      delete select_stmt_;
+    }
+  }
+  View(std::string view_name, std::vector<std::string> attrs_name, std::string view_definition, int32_t view_id,Db* db);
   
   const std::string &view_name() const { return view_name_; }
   const std::string &view_definition() const { return view_definition_; }
@@ -36,7 +38,7 @@ class View : public Table {
 
   void set_operator(std::unique_ptr<PhysicalOperator> oper) { operator_ = std::move(oper); }
 
-  RC get_record_scanner(RecordPhysicalOperatorScanner &scanner, Trx *trx, ReadWriteMode mode);
+  RC get_record_scanner(RecordPhysicalOperatorScanner *&scanner, Trx *trx, ReadWriteMode mode);
 
   void set_base_tables(const std::vector<Table *> &tables) { base_tables_ = tables; }
   
@@ -56,7 +58,12 @@ class View : public Table {
     }
     return "";
   }
-  
+
+  private:
+    RC init();
+
+
+
  private:
   std::string view_name_;
   std::string view_definition_;
@@ -64,13 +71,15 @@ class View : public Table {
   int32_t view_id_;
 
   std::unique_ptr<PhysicalOperator> operator_;
+  Db *db_;
 
   // base table
   std::vector<Table *> base_tables_;
+  bool has_aggregate_ = false;
 
 
 //增删改用
-
+  SelectStmt* select_stmt_ = nullptr;
   // 维护某个视图的普通字段（不包括聚合等不普通的）属于哪个表
   std::unordered_map<std::string, std::string> field_base_table_name;
 

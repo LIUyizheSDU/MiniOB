@@ -157,10 +157,11 @@ public:
   Index *find_index_by_field(const char *field_name) const;
   void set_view(bool view) { is_view_ = view; }
   bool is_view() const { return is_view_; }
-
+protected:
+  TableMeta table_meta_;
 private:
   Db       *db_ = nullptr;
-  TableMeta table_meta_;
+  
   string   base_dir_;
   // DiskBufferPool    *data_buffer_pool_ = nullptr;  /// 数据文件关联的buffer pool
   // RecordFileHandler *record_handler_   = nullptr;  /// 记录操作

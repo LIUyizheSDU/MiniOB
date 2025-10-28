@@ -14,10 +14,27 @@ See the Mulan PSL v2 for more details. */
 
 #include "storage/record/record_manager.h"
 #include "storage/record/phy_op_record_scanner.h"
-#include <storage/table/view.h>
-#include <common/types.h>
+#include "storage/table/view.h"
+#include "common/types.h"
+#include "sql/parser/parse.h"
+
+extern bool has_type(Expression* expr, ExprType type);
+extern Expression* is_field_based(Expression* expr);
+
+View::View(std::string view_name, std::vector<std::string> attrs_name, std::string view_definition, 
+    int32_t view_id,Db* db)
+    : view_name_(std::move(view_name)),
+      view_definition_(std::move(view_definition)),
+      attrs_name_(std::move(attrs_name)),
+      view_id_(view_id),
+      db_(db)
+{
+  set_view(true);
+  init();
+  // Initialize the physical operator for the view
 
 
+}
 // void View::init_table_meta(const vector<FieldMeta> &fields) {
 //     std::vector<AttrInfoSqlNode> attr_infos;
 
@@ -30,13 +47,6 @@ See the Mulan PSL v2 for more details. */
 //         } else attr_info.name = attrs_name_[idx];
 //         attr_info.type = field.type();
 
-//         // if (attr_info.type == AttrType::VECTORS) {
-//         //     attr_info.arr_len = field.vector_dim();
-//         // } else if (attr_info.type == AttrType::CHARS) {
-//         //     attr_info.arr_len = field.len();
-//         // } else {
-//         //     attr_info.arr_len = 1;
-//         // }
 //         attr_info.length = field.len();
 //         attr_infos.push_back(attr_info);
 
@@ -54,10 +64,73 @@ See the Mulan PSL v2 for more details. */
 //     table_meta_.init(view_id_, view_name_.c_str(), nullptr, attr_infos, empty_primary_keys, StorageFormat::ROW_FORMAT, StorageEngine::HEAP);
 // }
 
-RC View::get_record_scanner(RecordPhysicalOperatorScanner &scanner, Trx *trx, ReadWriteMode mode) {
+RC View::init() {
     RC rc = RC::SUCCESS;
-    scanner.set_oper(std::move(operator_));
-    rc = scanner.open_oper(trx);
+    ParsedSqlResult parse_result;
+    parse(view_definition_.c_str(), &parse_result);
+    if (parse_result.sql_nodes().empty()) {
+        LOG_ERROR("Failed to parse view definition: %s", view_definition_.c_str());
+        return RC::SYNTAX_ERROR;
+    }
+    ParsedSqlNode *sql_node = parse_result.sql_nodes().front().get();
+    Stmt *stmt = nullptr;
+    Stmt::create_stmt(db_, *sql_node, stmt);
+    if (stmt == nullptr || stmt->type() != StmtType::SELECT) {
+        LOG_ERROR("View definition is not a valid SELECT statement: %s", view_definition_.c_str());
+        return RC::INVALID_ARGUMENT;
+    }
+    SelectStmt *select_stmt = static_cast<SelectStmt *>(stmt);
+    base_tables_ = select_stmt->tables();
+    vector<unique_ptr<Expression>>& select_exprs = select_stmt->query_expressions();
+    vector<bool>field_nullable(select_exprs.size(), true);
+    int idx=0;
+    for(const auto& expr : select_exprs) {
+        if(has_type(expr.get(),ExprType::AGGREGATION)) {
+            has_aggregate_ = true;
+        }
+        Expression* field_expr = is_field_based(expr.get());
+        if(field_expr) {
+            std::string field_name = static_cast<FieldExpr*>(field_expr)->field().meta()->name();
+            std::string base_table_name = static_cast<FieldExpr*>(field_expr)->field().table_name();
+            if (attrs_name_.empty()) { 
+                field_base_table_name[field_name] = base_table_name;
+                attr_name_2_base_table_field_name[expr->name()] = field_name;
+            } else {
+                attr_name_2_base_table_field_name[attrs_name_[idx]] = field_name;
+                field_base_table_name[attrs_name_[idx]] = base_table_name;
+            }
+            // 判断字段是否可为空
+            field_nullable[idx] = static_cast<FieldExpr*>(field_expr)->field().meta()->nullable();
+
+        }
+        idx++;
+    }
+    std::vector<AttrInfoSqlNode> attr_infos;
+    idx=0;
+    for (const auto & expr : select_exprs) {
+        AttrInfoSqlNode attr_info;
+        if(attrs_name_.empty()) { 
+            attr_info.name = expr->name();
+        } else {
+            attr_info.name = attrs_name_[idx];
+        }
+        attr_info.type = expr->value_type();
+        attr_info.length = expr->value_length();
+        attr_info.is_nullable = field_nullable[idx];
+        attr_infos.push_back(attr_info);
+        idx++;
+    }
+    vector<string> empty_primary_keys;
+    rc = table_meta_.init(view_id_, view_name_.c_str(), nullptr, attr_infos, empty_primary_keys, StorageFormat::ROW_FORMAT, StorageEngine::HEAP);
+
+    return rc;
+}
+
+RC View::get_record_scanner(RecordPhysicalOperatorScanner *&scanner, Trx *trx, ReadWriteMode mode) {
+    RC rc = RC::SUCCESS;
+    scanner = new RecordPhysicalOperatorScanner();
+    scanner->set_oper(operator_.get());
+    rc = scanner->open_scan(trx);
     if (rc != RC::SUCCESS) {
         LOG_WARN("View: failed to open operator: %s", strrc(rc));
         return rc;

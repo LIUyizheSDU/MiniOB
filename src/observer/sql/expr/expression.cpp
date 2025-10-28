@@ -97,17 +97,17 @@ bool has_type(Expression *expr, ExprType type)
   return false;
 }
 
-bool is_field_based(Expression *expr)
+Expression* is_field_based(Expression *expr)
 {
   if(expr == nullptr) {
-    return false;
+    return nullptr;
   } else if(expr->type()==ExprType::FIELD) {
-    return true;
+    return expr;
   } else if (expr->type()==ExprType::ALIAS) {
     auto alias_expr = static_cast<AliasExpr *>(expr);
     return is_field_based(alias_expr->child_ptr());
   } else {
-    return false;
+    return nullptr;
   }
 }
 

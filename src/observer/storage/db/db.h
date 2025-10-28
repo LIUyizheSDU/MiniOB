@@ -120,8 +120,7 @@ public:
 private:
   /// @brief 打开所有的表。在数据库初始化的时候会执行
   RC open_all_tables();
-
- // RC open_all_views();
+  RC open_all_views();
 
   /// @brief 恢复数据。在数据库初始化的时候运行。
   RC recover();

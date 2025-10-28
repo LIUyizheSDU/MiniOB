@@ -15,11 +15,27 @@ See the Mulan PSL v2 for more details. */
 #include "sql/operator/table_scan_physical_operator.h"
 #include "event/sql_debug.h"
 #include "storage/table/table.h"
+#include "storage/table/view.h"
+
 
 using namespace std;
 
 RC TableScanPhysicalOperator::open(Trx *trx)
 {
+  if(table_->is_view()) {
+    View* view = static_cast<View*>(table_);
+    RecordPhysicalOperatorScanner *scanner = nullptr;
+    RC rc = view->get_record_scanner(scanner, trx, mode_);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("failed to get view record scanner. rc=%s", strrc(rc));
+      return rc;
+    }
+    record_scanner_ = scanner;
+    tuple_.set_schema(view, view->table_meta().field_metas());
+    trx_ = trx;
+    return rc;
+  }
+  // else
   RC rc = table_->get_record_scanner(record_scanner_, trx, mode_);
   if (rc == RC::SUCCESS) {
     tuple_.set_schema(table_, table_->table_meta().field_metas());
@@ -32,6 +48,33 @@ RC TableScanPhysicalOperator::next()
 {
   RC rc = RC::SUCCESS;
 
+  if(table_->is_view()) {
+    View* view = static_cast<View*>(table_);
+    auto op_scanner = static_cast<RecordPhysicalOperatorScanner*>(record_scanner_);
+    while (OB_SUCC(rc = op_scanner->next_tuple())) {
+      LOG_TRACE("got a record. rid=%s", current_record_.rid().to_string().c_str());
+      Tuple* tuple = op_scanner->current_tuple();
+      int cell_num = tuple->cell_num();
+      vector<Value> cells;
+      for (int i = 0; i < cell_num; i++) {
+        Value cell;
+        rc = tuple->cell_at(i, cell);
+        if (OB_FAIL(rc)) {
+          LOG_WARN("failed to get cell at %d. rc=%s", i, strrc(rc));
+          return rc;
+        }
+        sql_debug("get a tuple cell: %s", cell.to_string().c_str());
+        cells.push_back(cell);
+      }
+      rc = view->make_record(cell_num, cells.data(), current_record_);
+      if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to make record for view. rc=%s", strrc(rc));
+        return rc;
+      }
+
+    }
+  }
+  // else
   bool filter_result = false;
   while (OB_SUCC(rc = record_scanner_->next(current_record_))) {
     LOG_TRACE("got a record. rid=%s", current_record_.rid().to_string().c_str());

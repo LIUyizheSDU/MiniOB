@@ -2,7 +2,7 @@
 #include "storage/record/phy_op_record_scanner.h"
 
 
-RC RecordPhysicalOperatorScanner::open_oper(Trx *trx) {
+RC RecordPhysicalOperatorScanner::open_scan(Trx *trx) {
   RC rc = RC::SUCCESS;
   if (oper_ == nullptr) {
     LOG_PANIC("RecordPhysicalOperatorScanner: physical operator is null");

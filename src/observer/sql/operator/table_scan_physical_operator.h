@@ -19,7 +19,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/record/record_manager.h"
 #include "storage/record/record_scanner.h"
 #include "common/types.h"
-
+#include "storage/record/phy_op_record_scanner.h"
 class Table;
 
 /**
