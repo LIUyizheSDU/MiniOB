@@ -45,6 +45,7 @@ class View : public Table {
   const std::vector<Table *> &base_tables() const { return base_tables_; }
 
   bool has_aggregate() const { return has_aggregate_; }
+  bool has_expr() const {return has_expr_;}
 
   // std::unordered_map<std::string, std::string> &field_base_table_name_map() { return field_base_table_name; }
   std::string find_base_table_name(const std::string &field_name) {
@@ -97,6 +98,7 @@ class View : public Table {
   // base table
   std::vector<Table *> base_tables_;
   bool has_aggregate_ = false;
+  bool has_expr_ = false;
 
 
 //增删改用

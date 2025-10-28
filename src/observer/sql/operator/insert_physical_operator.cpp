@@ -35,6 +35,10 @@ RC InsertPhysicalOperator::open(Trx *trx)
       LOG_WARN("cannot insert into view with aggregate functions");
       return RC::INVALID_ARGUMENT;
     }
+    if(view->has_expr()) {
+      LOG_WARN("cannot insert into view with expression fields");
+      return RC::INVALID_ARGUMENT;
+    }
     if( attr_names_.empty()) {
 
       vector<string> final_attr_names;
@@ -95,6 +99,7 @@ RC InsertPhysicalOperator::open(Trx *trx)
         LOG_WARN("cannot find base table %s", base_table_name.c_str());
         return RC::INVALID_ARGUMENT;
       }
+
       rc = base_table->make_record(static_cast<int>(values_.size()), values_.data(), base_attr_names, record);
       if (rc != RC::SUCCESS) {
         LOG_WARN("failed to make record. rc=%s", strrc(rc));

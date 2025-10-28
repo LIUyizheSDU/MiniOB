@@ -104,6 +104,8 @@ RC View::init() {
             // 判断字段是否可为空
             field_nullable[idx] = static_cast<FieldExpr*>(field_expr)->field().meta()->nullable();
 
+        } else {
+            has_expr_ = true;
         }
         idx++;
     }
