@@ -17,6 +17,8 @@ See the Mulan PSL v2 for more details. */
 #include "storage/table/view.h"
 #include "common/types.h"
 #include "sql/parser/parse.h"
+#include "sql/optimizer/logical_plan_generator.h"
+#include "sql/optimizer/physical_plan_generator.h"
 
 extern bool has_type(Expression* expr, ExprType type);
 extern Expression* is_field_based(Expression* expr);
@@ -122,7 +124,22 @@ RC View::init() {
     }
     vector<string> empty_primary_keys;
     rc = table_meta_.init(view_id_, view_name_.c_str(), nullptr, attr_infos, empty_primary_keys, StorageFormat::ROW_FORMAT, StorageEngine::HEAP);
+    LogicalPlanGenerator logical_plan_generator;
+    PhysicalPlanGenerator physical_plan_generator;
+    unique_ptr<LogicalOperator> logical_operator;
+    rc = logical_plan_generator.create(select_stmt, logical_operator);
+    if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to create logical plan for view select statement. rc=%s", strrc(rc));
+        return rc;
+    }
+    // TODO 传入session
+    rc = physical_plan_generator.create(*logical_operator, operator_, nullptr);
 
+    if (rc != RC::SUCCESS) {
+        LOG_WARN("failed to create physical plan for view select statement. rc=%s", strrc(rc));
+        return rc;
+    }
+    
     return rc;
 }
 

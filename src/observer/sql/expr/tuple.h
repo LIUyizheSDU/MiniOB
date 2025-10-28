@@ -113,6 +113,24 @@ public:
     return str;
   }
 
+  virtual const vector<RID>&  rids() 
+  {
+    return rids_;
+  }
+
+  virtual RC set_rid(const RID &rid)
+  {
+    this->rids_.clear();
+    this->rids_.push_back(rid);
+    return RC::SUCCESS;
+  }
+
+  virtual RC set_rids(const vector<RID> &rids)
+  {
+    this->rids_ = rids;
+    return RC::SUCCESS;
+  }
+
   virtual RC compare(const Tuple &other, int &result) const
   {
     RC rc = RC::SUCCESS;
@@ -150,6 +168,8 @@ public:
     result = 0;
     return rc;
   }
+protected:
+  vector<RID> rids_;
 };
 
 /**
@@ -313,6 +333,10 @@ public:
 
     Expression *expr = expressions_[index].get();
     return expr->get_value(*tuple_, cell);
+  }
+
+  const vector<RID>& rids()  override {
+    return tuple_->rids();
   }
 
   RC spec_at(int index, TupleCellSpec &spec) const override
@@ -540,6 +564,15 @@ public:
   void set_right(Tuple *right) { right_ = right; }
 
   int cell_num() const override { return left_->cell_num() + right_->cell_num(); }
+
+  const vector<RID>& rids()  override {
+    this->rids_.clear();
+    vector<RID> left_rids = left_->rids();
+    vector<RID> right_rids = right_->rids();
+    rids_.insert(rids_.end(), left_rids.begin(), left_rids.end());
+    rids_.insert(rids_.end(), right_rids.begin(), right_rids.end());
+    return rids_;
+  }
 
   RC cell_at(int index, Value &value) const override
   {

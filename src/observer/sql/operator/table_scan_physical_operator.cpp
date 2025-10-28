@@ -49,6 +49,7 @@ RC TableScanPhysicalOperator::next()
   RC rc = RC::SUCCESS;
 
   if(table_->is_view()) {
+    bool filter_result = false;
     View* view = static_cast<View*>(table_);
     auto op_scanner = static_cast<RecordPhysicalOperatorScanner*>(record_scanner_);
     while (OB_SUCC(rc = op_scanner->next_tuple())) {
@@ -71,8 +72,23 @@ RC TableScanPhysicalOperator::next()
         LOG_WARN("failed to make record for view. rc=%s", strrc(rc));
         return rc;
       }
+    //  current_record_.set_rids(op_scanner->current_tuple()->rids());
+      tuple_.set_record(&current_record_);
+      tuple_.set_rids(tuple->rids());
+      rc = filter(tuple_, filter_result);
+      if (rc != RC::SUCCESS) {
+        LOG_TRACE("record filtered failed=%s", strrc(rc));
+        return rc;
+      }
 
+      if (filter_result) {
+        sql_debug("get a tuple: %s", tuple_.to_string().c_str());
+        break;
+      } else {
+        sql_debug("a tuple is filtered: %s", tuple_.to_string().c_str());
+      }
     }
+    return rc;
   }
   // else
   bool filter_result = false;
@@ -80,6 +96,7 @@ RC TableScanPhysicalOperator::next()
     LOG_TRACE("got a record. rid=%s", current_record_.rid().to_string().c_str());
     
     tuple_.set_record(&current_record_);
+    tuple_.set_rid(current_record_.rid());
     rc = filter(tuple_, filter_result);
     if (rc != RC::SUCCESS) {
       LOG_TRACE("record filtered failed=%s", strrc(rc));

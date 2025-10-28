@@ -44,6 +44,8 @@ class View : public Table {
   
   const std::vector<Table *> &base_tables() const { return base_tables_; }
 
+  bool has_aggregate() const { return has_aggregate_; }
+
   // std::unordered_map<std::string, std::string> &field_base_table_name_map() { return field_base_table_name; }
   std::string find_base_table_name(const std::string &field_name) {
     if (field_base_table_name.find(field_name) != field_base_table_name.end()) {
@@ -58,6 +60,25 @@ class View : public Table {
     }
     return "";
   }
+
+  Table* get_base_table(string& table_name) {
+    for (auto table : base_tables_) {
+      if (table->name() == table_name) {
+        return table;
+      }
+    }
+    return nullptr;
+  }
+
+  int get_base_table_index(string& table_name) {
+    for (size_t i = 0; i < base_tables_.size(); i++) {
+      if (base_tables_[i]->name() == table_name) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
 
   private:
     RC init();
@@ -85,4 +106,5 @@ class View : public Table {
 
   // 维护视图的字段名和基表的字段名的映射关系
   std::unordered_map<std::string, std::string> attr_name_2_base_table_field_name;
+
 };
