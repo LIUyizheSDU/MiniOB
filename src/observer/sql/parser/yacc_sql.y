@@ -101,7 +101,6 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         SET
         ON
         LOAD
-        DATA
         INFILE
         EXPLAIN
         STORAGE
@@ -255,7 +254,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <sql_node>            begin_stmt
 %type <sql_node>            commit_stmt
 %type <sql_node>            rollback_stmt
-%type <sql_node>            load_data_stmt
+// %type <sql_node>            load_data_stmt
 %type <sql_node>            explain_stmt
 %type <sql_node>            set_variable_stmt
 %type <sql_node>            help_stmt
@@ -297,7 +296,7 @@ command_wrapper:
   | commit_stmt
   | rollback_stmt
   | create_view_stmt
-  | load_data_stmt
+//  | load_data_stmt
   | explain_stmt
   | set_variable_stmt
   | help_stmt
@@ -1308,7 +1307,7 @@ having_list:
       $$ = $2;
     }
 
-
+/*
 load_data_stmt:
     LOAD DATA INFILE SSS INTO TABLE ID 
     {
@@ -1320,6 +1319,7 @@ load_data_stmt:
       free(tmp_file_name);
     }
     ;
+    */
 
 explain_stmt:
     EXPLAIN command_wrapper
