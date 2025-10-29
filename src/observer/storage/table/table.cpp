@@ -130,9 +130,9 @@ RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, c
       return RC::IOERR_OPEN;
     }
     close(fd);
-    // 涵神 TODO
-
-   // vector_data_manager_ = VectorDataManager::create(this);
+    // 向量 TODO
+    vector_data_offset_ = 0;  
+    // vector_data_manager_ = VectorDataManager::create(this);
   }
 
 
@@ -419,8 +419,33 @@ RC Table::set_value_to_record(char *record_data, const Value &value, const Field
     this->dump_text(&text_data_updated);  // 不能原地修改value 中的TextData.offset
     memcpy(record_data + field->offset(), &text_data_updated, copy_len);
   } else if (field->type() == AttrType::VECTORS) {
-    // TODO 涵神 vector data manager
+    // 向量 TODO vector data manager
+    const auto *vd = reinterpret_cast<const VectorData *>(value.data());
+    LOG_INFO("vd=%p, vd->dim=%zu, vd->vector=%p", vd, vd->dim, vd->vector);
+    string vf = vector_data_file();
+    int fd = ::open(vf.c_str(), O_WRONLY | O_APPEND | O_CLOEXEC, 0644);
+    if (fd < 0) {
+      LOG_ERROR("open vector file %s failed: %s", vf.c_str(), strerror(errno));
+      return RC::IOERR_OPEN;
+    }
+    size_t dim = vd->dim;
+    if (write(fd, &dim, sizeof(dim)) != sizeof(dim)) {
+      LOG_ERROR("write dim failed: %s", strerror(errno));
+      close(fd); return RC::IOERR_WRITE;
+    }
+    if (write(fd, vd->vector, sizeof(float)*dim) != sizeof(float)*dim) {
+      LOG_ERROR("write vector data failed: %s", strerror(errno));
+      close(fd); return RC::IOERR_WRITE;
+    }
+    close(fd);
 
+    VectorData disk_vd;
+    disk_vd.offset = vector_data_offset_;
+    disk_vd.dim    = dim;
+    disk_vd.vector = nullptr;
+    memcpy(record_data + field->offset(), &disk_vd, VectorData::field_size);
+    vector_data_offset_ += sizeof(dim) + sizeof(float)*dim;
+    return RC::SUCCESS;
     
   } else {
     memcpy(record_data + field->offset(), value.data(), copy_len);

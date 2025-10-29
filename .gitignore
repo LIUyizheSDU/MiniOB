@@ -24,7 +24,9 @@ GTAGS
 docs/book
 **/__pycache__
 #*#
-
+/deps
+/vcpkg
+/cppjieba
 # ignore generated files
 src/observer/sql/parser/lex_sql.cpp
 src/observer/sql/parser/lex_sql.h

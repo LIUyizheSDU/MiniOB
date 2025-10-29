@@ -11,15 +11,17 @@ See the Mulan PSL v2 for more details. */
 //
 // Created by WangYunlai on 2023/06/28.
 //
-
+#include <vector>
+#include <sstream>
+#include <limits>
 #include "common/value.h"
-
 #include "common/lang/comparator.h"
 #include "common/lang/exception.h"
 #include "common/lang/sstream.h"
 #include "common/lang/string.h"
 #include "common/log/log.h"
 #include "common/type/date_type.h"
+
 extern bool check_date_format(const string &data);
 int date_to_int(const string &data)
 {
@@ -52,7 +54,15 @@ Value::Value(const Value &other)
     case AttrType::CHARS: {
       set_string_from_other(other);
     } break;
-
+    case AttrType::VECTORS: {
+      const VectorData &src = other.value_.vector_value_;
+      float *buf = nullptr;
+      if (own_data_ && src.vector && src.dim) {
+        buf = new float[src.dim];
+        memcpy(buf, src.vector, sizeof(float)*src.dim);
+      }
+      value_.vector_value_ = VectorData{src.offset, src.dim, buf};
+    } break;
     default: {
       this->value_ = other.value_;
     } break;
@@ -113,6 +123,9 @@ void Value::reset()
         delete[] value_.pointer_value_;
         value_.pointer_value_ = nullptr;
       }
+      break;
+    case AttrType::VECTORS:
+      delete_vector_if_own(*this);
       break;
     default: break;
   }
@@ -396,4 +409,68 @@ bool Value::get_boolean() const
     }
   }
   return false;
+}
+
+VectorData Value::get_vector() const
+{
+  if (attr_type_ != AttrType::VECTORS) {
+    LOG_WARN("try to get vector from non-vector value, type=%d", static_cast<int>(attr_type_));
+    return VectorData{0, 0, nullptr};
+  }
+  return value_.vector_value_;
+}
+
+/* ----------------  vector  ---------------- */
+void Value::delete_vector_if_own(Value &v)
+{
+  if (v.attr_type_ == AttrType::VECTORS && v.own_data_ &&
+      v.value_.vector_value_.vector != nullptr) {
+    delete[] v.value_.vector_value_.vector;
+    v.value_.vector_value_.vector = nullptr;
+  }
+}
+
+void Value::set_vector(const VectorData &vec, bool own)
+{
+  reset();                       // 先把自己清掉，防止旧内存泄漏
+  attr_type_               = AttrType::VECTORS;
+  length_                  = VectorData::field_size;
+  own_data_                = own;
+  value_.vector_value_.dim   = vec.dim;
+  value_.vector_value_.offset= vec.offset;
+  value_.vector_value_.vector= nullptr;
+}
+
+void Value::set_vector(const char *json)
+{
+  reset();
+  if (!json || *json != '[') {
+    set_null();
+    return;
+  }
+
+  /* 简易解析，支持 "[f0,f1,...,fn]" */
+  std::vector<float> tmp;
+  char *end = nullptr;
+  float v = std::strtof(json + 1, &end);
+  while (end && *end != ']') {
+    tmp.push_back(v);
+    if (*end != ',') break;
+    v = std::strtof(end + 1, &end);
+  }
+  if (tmp.empty()) {
+    set_null();
+    return;
+  }
+
+  /* 把内存交给 Value 自己管理 */
+  float *buf = new float[tmp.size()];
+  memcpy(buf, tmp.data(), sizeof(float) * tmp.size());
+
+  attr_type_               = AttrType::VECTORS;
+  length_                  = VectorData::field_size;
+  own_data_                = true;                // 关键！
+  value_.vector_value_.dim   = tmp.size();
+  value_.vector_value_.offset= 0;                 // 写磁盘时才会填
+  value_.vector_value_.vector= buf;               // 让 union 持有裸指针
 }
