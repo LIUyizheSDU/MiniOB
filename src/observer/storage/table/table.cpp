@@ -490,8 +490,14 @@ RC Table::set_value_to_record(char *record_data, const Value &value, const Field
   } else {
     if(value.attr_type() == AttrType::CHARS && copy_len < field->len())
       copy_len++;
-    memcpy(record_data + field->offset(), value.data(), copy_len);
+    if(value.data == nullptr) {
+      // 如果是NULL值，直接设置为0
+      memset(record_data + field->offset(), 0, field->len());
+    } else {
+      memcpy(record_data + field->offset(), value.data(), copy_len);
+    }
   }
+    
   return RC::SUCCESS;
 }
 
