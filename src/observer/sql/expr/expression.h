@@ -225,6 +225,7 @@ public:
   unique_ptr<Expression> copy() const override
   {
     auto ptr = make_unique<FieldExpr>(field_);
+    ptr->set_alias(alias_);
     ptr->set_name(name());
     return ptr;
   }

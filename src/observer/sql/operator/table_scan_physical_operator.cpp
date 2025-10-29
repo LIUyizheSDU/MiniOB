@@ -38,7 +38,7 @@ RC TableScanPhysicalOperator::open(Trx *trx)
   // else
   RC rc = table_->get_record_scanner(record_scanner_, trx, mode_);
   if (rc == RC::SUCCESS) {
-    tuple_.set_schema(table_, table_->table_meta().field_metas());
+    tuple_.set_schema(table_, table_->table_meta().field_metas(),table_alias_);
   }
   trx_ = trx;
   return rc;

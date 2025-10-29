@@ -261,7 +261,7 @@ public:
     RC rc = RC::SUCCESS;
     const char *table_name = spec.table_name();
     const char *field_name = spec.field_name();
-    if(table_alias_.empty())
+    if(!table_alias_.empty())
     {
       if(0 != strcmp(table_name, table_alias_.c_str()) && 0 != strcmp(table_name, table_->name())){
         return RC::NOTFOUND;
