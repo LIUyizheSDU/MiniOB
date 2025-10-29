@@ -90,13 +90,33 @@ bool has_type(Expression *expr, ExprType type)
   } else if (expr->type() == ExprType::ARITHMETIC) {
     auto arith_expr = static_cast<ArithmeticExpr *>(expr);
     return has_type(arith_expr->left_ptr(), type) || has_type(arith_expr->right_ptr(), type);
+  } else if (expr->type() == ExprType::ALIAS) {
+    auto alias_expr = static_cast<AliasExpr *>(expr);
+    return has_type(alias_expr->child_ptr(), type);
   }
   return false;
 }
 
+Expression* is_field_based(Expression *expr)
+{
+  if(expr == nullptr) {
+    return nullptr;
+  } else if(expr->type()==ExprType::FIELD) {
+    return expr;
+  } else if (expr->type()==ExprType::ALIAS) {
+    auto alias_expr = static_cast<AliasExpr *>(expr);
+    return is_field_based(alias_expr->child_ptr());
+  } else {
+    return nullptr;
+  }
+}
+
 RC FieldExpr::get_value(const Tuple &tuple, Value &value) const
 {
-  return tuple.find_cell(TupleCellSpec(table_name(), field_name()), value);
+  if(alias_.empty())
+    return tuple.find_cell(TupleCellSpec(table_name(), field_.field_name()), value);
+  else
+    return tuple.find_cell(TupleCellSpec(alias_.c_str(), field_name()), value);
 }
 
 bool FieldExpr::equal(const Expression &other) const

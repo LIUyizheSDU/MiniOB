@@ -113,6 +113,24 @@ public:
     return str;
   }
 
+  virtual const vector<RID>&  rids() 
+  {
+    return rids_;
+  }
+
+  virtual RC set_rid(const RID &rid)
+  {
+    this->rids_.clear();
+    this->rids_.push_back(rid);
+    return RC::SUCCESS;
+  }
+
+  virtual RC set_rids(const vector<RID> &rids)
+  {
+    this->rids_ = rids;
+    return RC::SUCCESS;
+  }
+
   virtual RC compare(const Tuple &other, int &result) const
   {
     RC rc = RC::SUCCESS;
@@ -150,6 +168,8 @@ public:
     result = 0;
     return rc;
   }
+protected:
+  vector<RID> rids_;
 };
 
 /**
@@ -171,7 +191,7 @@ public:
 
   void set_record(Record *record) { this->record_ = record; }
 
-  void set_schema(const Table *table, const vector<FieldMeta> *fields)
+  void set_schema(const Table *table, const vector<FieldMeta> *fields, const string &table_alias="")
   {
     table_ = table;
     // fix:join当中会多次调用右表的open,open当中会调用set_scheme，从而导致tuple当中会存储
@@ -179,10 +199,16 @@ public:
     for (FieldExpr *spec : speces_) {
       delete spec;
     }
+    table_alias_ = table_alias;
     this->speces_.clear();
     this->speces_.reserve(fields->size());
     for (const FieldMeta &field : *fields) {
-      speces_.push_back(new FieldExpr(table, &field));
+      FieldExpr* tmp = new FieldExpr(table, &field);
+      if(!table_alias.empty())
+      {
+        tmp->set_alias(table_alias);
+      }
+      speces_.push_back(tmp);
     }
   }
 
@@ -220,6 +246,12 @@ public:
   RC spec_at(int index, TupleCellSpec &spec) const override
   {
     const Field &field = speces_[index]->field();
+    string table_alias = speces_[index]->alias();
+    if(!table_alias.empty())
+    {
+      spec = TupleCellSpec(table_alias.c_str(), field.field_name());
+      return RC::SUCCESS;
+    }
     spec               = TupleCellSpec(table_->name(), field.field_name());
     return RC::SUCCESS;
   }
@@ -229,9 +261,19 @@ public:
     RC rc = RC::SUCCESS;
     const char *table_name = spec.table_name();
     const char *field_name = spec.field_name();
-    if (0 != strcmp(table_name, table_->name())) {
-      return RC::NOTFOUND;
+    if(!table_alias_.empty())
+    {
+      if(0 != strcmp(table_name, table_alias_.c_str()) && 0 != strcmp(table_name, table_->name())){
+        return RC::NOTFOUND;
+      }
     }
+    else
+    {
+      if (0 != strcmp(table_name, table_->name())) {
+        return RC::NOTFOUND;
+      }
+    }
+   
     
     Value null_value;
     if(strcmp("null_bitmap",speces_[speces_.size() - 1]->field().field_name())!=0)
@@ -280,6 +322,7 @@ private:
   Record             *record_ = nullptr;
   const Table        *table_  = nullptr;
   vector<FieldExpr *> speces_;
+  string            table_alias_;
 };
 
 /**
@@ -313,6 +356,10 @@ public:
 
     Expression *expr = expressions_[index].get();
     return expr->get_value(*tuple_, cell);
+  }
+
+  const vector<RID>& rids()  override {
+    return tuple_->rids();
   }
 
   RC spec_at(int index, TupleCellSpec &spec) const override
@@ -540,6 +587,15 @@ public:
   void set_right(Tuple *right) { right_ = right; }
 
   int cell_num() const override { return left_->cell_num() + right_->cell_num(); }
+
+  const vector<RID>& rids()  override {
+    this->rids_.clear();
+    vector<RID> left_rids = left_->rids();
+    vector<RID> right_rids = right_->rids();
+    rids_.insert(rids_.end(), left_rids.begin(), left_rids.end());
+    rids_.insert(rids_.end(), right_rids.begin(), right_rids.end());
+    return rids_;
+  }
 
   RC cell_at(int index, Value &value) const override
   {

@@ -140,9 +140,11 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
   }
 
   const vector<Table *> &tables = select_stmt->tables();
-  for (Table *table : tables) {
-
-    unique_ptr<LogicalOperator> table_get_oper(new TableGetLogicalOperator(table, ReadWriteMode::READ_ONLY));
+  const vector<string> &table_aliases = select_stmt->table_alias();
+  for (size_t i = 0; i < tables.size(); i++) {
+    Table *table = tables[i];
+    const string &table_alias = table_aliases[i];
+    unique_ptr<LogicalOperator> table_get_oper(new TableGetLogicalOperator(table, table_alias, ReadWriteMode::READ_ONLY));
     if (table_oper == nullptr) {
       table_oper = std::move(table_get_oper);
     } else {
@@ -295,7 +297,7 @@ RC LogicalPlanGenerator::create_plan(InsertStmt *insert_stmt, unique_ptr<Logical
   Table        *table = insert_stmt->table();
   vector<Value> values(insert_stmt->values(), insert_stmt->values() + insert_stmt->value_amount());
 
-  InsertLogicalOperator *insert_operator = new InsertLogicalOperator(table, values);
+  InsertLogicalOperator *insert_operator = new InsertLogicalOperator(table, values,insert_stmt->attr_names());
   logical_operator.reset(insert_operator);
   return RC::SUCCESS;
 }

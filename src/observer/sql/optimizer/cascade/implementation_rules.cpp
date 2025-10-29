@@ -48,7 +48,7 @@ void LogicalGetToPhysicalSeqScan::transform(OperatorNode* input,
   }
 
   Table *table = table_get_oper->table();
-  auto table_scan_oper = new TableScanPhysicalOperator(table, table_get_oper->read_write_mode());
+  auto table_scan_oper = new TableScanPhysicalOperator(table, table_get_oper->table_alias(), table_get_oper->read_write_mode());
   table_scan_oper->set_predicates(std::move(phys_preds));
   auto oper = unique_ptr<OperatorNode>(table_scan_oper);
 
@@ -98,7 +98,8 @@ void LogicalInsertToInsert::transform(OperatorNode* input,
 
   Table                  *table           = insert_oper->table();
   vector<Value>          &values          = insert_oper->values();
-  auto insert_phy_oper = make_unique<InsertPhysicalOperator>(table, std::move(values));
+  vector<string>        &attr_names      = insert_oper->attr_names();
+  auto insert_phy_oper = make_unique<InsertPhysicalOperator>(table, std::move(values), attr_names);
 
   transformed->emplace_back(std::move(insert_phy_oper));
 }

@@ -19,7 +19,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/record/record_manager.h"
 #include "storage/record/record_scanner.h"
 #include "common/types.h"
-
+#include "storage/record/phy_op_record_scanner.h"
 class Table;
 
 /**
@@ -29,7 +29,7 @@ class Table;
 class TableScanPhysicalOperator : public PhysicalOperator
 {
 public:
-  TableScanPhysicalOperator(Table *table, ReadWriteMode mode) : table_(table), mode_(mode) {}
+  TableScanPhysicalOperator(Table *table, const string& table_alias,ReadWriteMode mode) : table_(table), table_alias_(table_alias), mode_(mode) {}
 
   virtual ~TableScanPhysicalOperator() = default;
 
@@ -74,6 +74,7 @@ private:
 
 private:
   Table                         *table_ = nullptr;
+  string                         table_alias_;
   Trx                           *trx_   = nullptr;
   ReadWriteMode                  mode_  = ReadWriteMode::READ_WRITE;
   RecordScanner                 *record_scanner_=nullptr;  ///< 记录扫描器

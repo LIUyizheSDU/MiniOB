@@ -62,10 +62,12 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
 
   // collect tables in `from` statement
   vector<Table *>                tables;
+  vector<string>              table_alias;
   unordered_map<string, Table *> table_map;
   for (size_t i = 0; i < select_sql.relations.size(); i++) {
     const char *table_name = select_sql.relations[i].table_name_.c_str();
     const char *alias_name = select_sql.relations[i].alias_name_.c_str();
+    table_alias.push_back(select_sql.relations[i].alias_name_);
     if (nullptr == table_name) {
       LOG_WARN("invalid argument. relation name is null. index=%d", i);
       return RC::INVALID_ARGUMENT;
@@ -173,6 +175,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
   select_stmt->having_filter_ = having_stmt;
   select_stmt->order_by_.swap(order_by_expressions);
   select_stmt->base_dir_ = db->path();
+  select_stmt->table_alias_ = std::move(table_alias);
   stmt                      = select_stmt;
   return RC::SUCCESS;
 }

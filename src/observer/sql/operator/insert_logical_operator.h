@@ -24,7 +24,9 @@ See the Mulan PSL v2 for more details. */
 class InsertLogicalOperator : public LogicalOperator
 {
 public:
-  InsertLogicalOperator(Table *table, vector<Value> values);
+  InsertLogicalOperator(Table *table, vector<Value> values,  vector<string> &attr_names)
+      : table_(table), values_(std::move(values)), attr_names_(attr_names)
+  {};
   virtual ~InsertLogicalOperator() = default;
 
   LogicalOperatorType type() const override { return LogicalOperatorType::INSERT; }
@@ -34,8 +36,10 @@ public:
   Table               *table() const { return table_; }
   const vector<Value> &values() const { return values_; }
   vector<Value>       &values() { return values_; }
+  vector<string>      &attr_names() { return attr_names_; }
 
 private:
   Table        *table_ = nullptr;
   vector<Value> values_;
+  vector<string>  attr_names_;
 };

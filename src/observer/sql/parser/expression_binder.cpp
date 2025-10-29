@@ -172,7 +172,7 @@ RC ExpressionBinder::bind_unbound_field_expression(
 
   const char *table_name = unbound_field_expr->table_name();
   const char *field_name = unbound_field_expr->field_name();
-
+  const char* alias_name = table_name;
   Table *table = nullptr;
   if (is_blank(table_name)) {
     if (context_.query_tables().size() == 1) {
@@ -199,6 +199,7 @@ RC ExpressionBinder::bind_unbound_field_expression(
     
     
   } else {
+    
     context_.alias2table(table_name);
     table = context_.find_table(table_name);
     if (nullptr == table) {
@@ -219,6 +220,10 @@ RC ExpressionBinder::bind_unbound_field_expression(
     Field      field(table, field_meta);
     FieldExpr *field_expr = new FieldExpr(field);
     field_expr->set_name(field_name);
+    if(strcmp(alias_name,table_name)!=0) {
+      string alias_name_str(alias_name);
+      field_expr->set_alias(alias_name_str);
+    }
     bound_expressions.emplace_back(field_expr);
   }
 

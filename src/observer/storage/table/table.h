@@ -81,6 +81,8 @@ public:
    */
   RC make_record(int value_num, const Value *values, Record &record);
 
+  RC make_record(int value_num, const Value *values, vector<string> &attrs, Record &record);
+
 
   /**
    * @brief 修改记录
@@ -153,14 +155,18 @@ private:
 public:
   Index *find_index(const char *index_name) const;
   Index *find_index_by_field(const char *field_name) const;
-
+  void set_view(bool view) { is_view_ = view; }
+  bool is_view() const { return is_view_; }
+protected:
+  TableMeta table_meta_;
 private:
   Db       *db_ = nullptr;
-  TableMeta table_meta_;
+  
   string   base_dir_;
   // DiskBufferPool    *data_buffer_pool_ = nullptr;  /// 数据文件关联的buffer pool
   // RecordFileHandler *record_handler_   = nullptr;  /// 记录操作
   // vector<Index *>    indexes_;
   unique_ptr<TableEngine> engine_ = nullptr;
+  bool is_view_ = false;
 
 };

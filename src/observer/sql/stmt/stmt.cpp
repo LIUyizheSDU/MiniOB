@@ -35,6 +35,7 @@ See the Mulan PSL v2 for more details. */
 #include "sql/stmt/show_tables_stmt.h"
 #include "sql/stmt/trx_begin_stmt.h"
 #include "sql/stmt/trx_end_stmt.h"
+#include "sql/stmt/create_view_stmt.h"
 
 
 bool stmt_type_ddl(StmtType type)
@@ -44,7 +45,8 @@ bool stmt_type_ddl(StmtType type)
     case StmtType::DROP_TABLE:
     case StmtType::DROP_INDEX:
     case StmtType::CREATE_INDEX:
-    case StmtType::ALTER_TABLE: {
+    case StmtType::ALTER_TABLE: 
+    case StmtType::CREATE_VIEW: {
       return true;
     }
     default: {
@@ -110,6 +112,16 @@ RC Stmt::create_stmt(Db *db, ParsedSqlNode &sql_node, Stmt *&stmt)
         return CreateTableStmt::create(db, sql_node.create_table, stmt);
       }
       
+    }
+
+    case SCF_CREATE_VIEW: {
+      // return CreateViewStmt::create(db, sql_node.create_view, stmt);
+      Stmt* select_stmt;
+      RC rc = SelectStmt::create(db, sql_node.selection, select_stmt);
+      if (rc != RC::SUCCESS) {
+        return rc;
+      }
+      return CreateViewStmt::create(db, sql_node.create_view, stmt, static_cast<SelectStmt *>(select_stmt));
     }
 
     case SCF_DESC_TABLE: {

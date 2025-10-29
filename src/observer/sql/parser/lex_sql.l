@@ -125,7 +125,7 @@ WITH                                    RETURN_TOKEN(WITH);
 PARSER                                  RETURN_TOKEN(PARSER);
 MATCH                                   RETURN_TOKEN(MATCH);
 AGAINST                                 RETURN_TOKEN(AGAINST);
-
+VIEW                                    RETURN_TOKEN(VIEW);
 ORDER{WHITE_SPACE}BY                    RETURN_TOKEN(ORDER_BY);
 ASC                                     RETURN_TOKEN(ASC);                                   
 JOIN                                    RETURN_TOKEN(JOIN);
@@ -148,7 +148,6 @@ DATE                                    RETURN_TOKEN(DATE_T);
 TEXT                                    RETURN_TOKEN(TEXT_T);
 VECTOR                                  RETURN_TOKEN(VECTOR_T);
 LOAD                                    RETURN_TOKEN(LOAD);
-DATA                                    RETURN_TOKEN(DATA);
 INFILE                                  RETURN_TOKEN(INFILE);
 EXPLAIN                                 RETURN_TOKEN(EXPLAIN);
 GROUP                                   RETURN_TOKEN(GROUP);

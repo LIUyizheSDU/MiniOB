@@ -117,7 +117,7 @@ public:
   int data_length() const
   {
     if (attr_type_ == AttrType::CHARS) {
-      return length_ + 1;
+      return length_;
     } else if (attr_type_ == AttrType::TEXTS) {
       return static_cast<int>(TextData::field_size);  // 只复制前两项成员
     } else if (attr_type_ == AttrType::VECTORS) {

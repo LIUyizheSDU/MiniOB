@@ -101,7 +101,6 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         SET
         ON
         LOAD
-        DATA
         INFILE
         EXPLAIN
         STORAGE
@@ -155,6 +154,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         PARSER
         MATCH
         AGAINST
+        VIEW
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -247,13 +247,14 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <sql_node>            show_tables_stmt
 %type <sql_node>            desc_table_stmt
 %type <sql_node>            create_index_stmt
+%type <sql_node>            create_view_stmt
 %type <sql_node>            alter_stmt
 %type <sql_node>            drop_index_stmt
 %type <sql_node>            sync_stmt
 %type <sql_node>            begin_stmt
 %type <sql_node>            commit_stmt
 %type <sql_node>            rollback_stmt
-%type <sql_node>            load_data_stmt
+// %type <sql_node>            load_data_stmt
 %type <sql_node>            explain_stmt
 %type <sql_node>            set_variable_stmt
 %type <sql_node>            help_stmt
@@ -294,7 +295,8 @@ command_wrapper:
   | begin_stmt
   | commit_stmt
   | rollback_stmt
-  | load_data_stmt
+  | create_view_stmt
+//  | load_data_stmt
   | explain_stmt
   | set_variable_stmt
   | help_stmt
@@ -446,7 +448,39 @@ alter_stmt:
       $$ -> alter_table.new_table_name = $5;
     }
 
+create_view_stmt:
+    CREATE VIEW ID AS select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_VIEW);
+      CreateViewSqlNode &create_view = $$->create_view;
+      create_view.view_name = $3;
 
+      //create_view.sub_select = $5;
+      // 得到 AS 之后的字符串
+      $$->selection = std::move($5->selection);
+      delete $5;
+      create_view.description = std::string(sql_string + @5.first_column, @5.last_column - @5.first_column + 1);
+    }
+    | CREATE VIEW ID LBRACE attr_list RBRACE AS select_stmt
+    {
+      $$ = new ParsedSqlNode(SCF_CREATE_VIEW);
+      CreateViewSqlNode &create_view = $$->create_view;
+      create_view.view_name = $3;
+
+
+      std::vector<std::string> *src_attrs = $5;
+      if (src_attrs != nullptr) {
+        create_view.attrs_name.swap(*src_attrs);
+        delete src_attrs;
+      }
+      //std::reverse(create_view.attrs_name.begin(), create_view.attrs_name.end());
+      
+      $$->selection = std::move($8->selection);
+      delete $8;
+      // 得到 AS 之后的字符串
+      create_view.description = std::string(sql_string + @8.first_column, @8.last_column - @8.first_column + 1);
+    }
+    ;
 create_table_stmt:    /*create table 语句的语法解析树*/
     CREATE TABLE ID LBRACE attr_def attr_def_list primary_key RBRACE storage_format
     {
@@ -652,6 +686,22 @@ insert_stmt:        /*insert   语句的语法解析树*/
       $$->insertion.values.emplace_back(*$6);
       reverse($$->insertion.values.begin(), $$->insertion.values.end());
       delete $6;
+    }
+    | INSERT INTO ID LBRACE attr_list RBRACE VALUES LBRACE value value_list RBRACE 
+    {
+      $$ = new ParsedSqlNode(SCF_INSERT);
+      $$->insertion.relation_name = $3;
+      if ($10 != nullptr) {
+        $$->insertion.values.swap(*$10);
+        delete $10;
+      }
+      $$->insertion.values.emplace_back(*$9);
+      reverse($$->insertion.values.begin(), $$->insertion.values.end());
+      delete $9;
+
+      $$->insertion.attr_names.swap(*$5);
+      delete $5;
+
     }
     ;
 
@@ -1257,7 +1307,7 @@ having_list:
       $$ = $2;
     }
 
-
+/*
 load_data_stmt:
     LOAD DATA INFILE SSS INTO TABLE ID 
     {
@@ -1269,6 +1319,7 @@ load_data_stmt:
       free(tmp_file_name);
     }
     ;
+    */
 
 explain_stmt:
     EXPLAIN command_wrapper

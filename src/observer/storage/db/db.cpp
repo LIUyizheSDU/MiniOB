@@ -27,6 +27,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/trx/trx.h"
 #include "storage/clog/disk_log_handler.h"
 #include "storage/clog/integrated_log_replayer.h"
+#include "storage/record/record_scanner.h"
 #include "db.h"
 
 using namespace common;
@@ -135,6 +136,12 @@ RC Db::init(const char *name, const char *dbpath, const char *trx_kit_name, cons
   rc = open_all_tables();
   if (OB_FAIL(rc)) {
     LOG_WARN("failed to open all tables. dbpath=%s, rc=%s", dbpath, strrc(rc));
+    return rc;
+  }
+
+  rc = open_all_views();
+  if (OB_FAIL(rc)) {
+    LOG_WARN("failed to open all views. dbpath=%s, rc=%s", dbpath, strrc(rc));
     return rc;
   }
 
@@ -281,7 +288,8 @@ Table *Db::find_table(const char *table_name) const
   if (iter != opened_tables_.end()) {
     return iter->second;
   }
-  return nullptr;
+  View *view = find_view(table_name);
+  return view;
 }
 
 Table *Db::find_table(int32_t table_id) const
@@ -294,6 +302,86 @@ Table *Db::find_table(int32_t table_id) const
   return nullptr;
 }
 
+
+RC Db::add_view(const char *view_name, const vector<string> attrs_name, const char *view_description)
+{
+  if (common::is_blank(view_name)) {
+    LOG_ERROR("Failed to add view, view name cannot be empty.");
+    return RC::INVALID_ARGUMENT;
+  }
+
+  if (opened_views_.count(view_name) != 0) {
+    LOG_ERROR("Failed to add view, view name has been opened before.");
+    return RC::SCHEMA_TABLE_EXIST;
+  }
+
+  View *view = new View(view_name, attrs_name, view_description, next_view_id_++, this);
+  opened_views_[view_name] = view;
+  LOG_INFO("Successfully added a new view (%s).", view_name);
+  return RC::SUCCESS;
+}
+
+View* Db::find_view(const char *view_name) const
+{
+  unordered_map<string, View *>::const_iterator iter = opened_views_.find(view_name);
+  if (iter != opened_views_.end()) {
+    return iter->second;
+  }
+  return nullptr;
+}
+RC Db::open_all_views() {
+  // 从 __miniob_views__ 表中加载视图
+  RC rc = RC::SUCCESS;
+  auto *table = find_table("__miniob_views__");
+  if (table == nullptr) {
+    return rc;
+  }
+  RecordScanner* scanner = nullptr;
+  Trx *trx = trx_kit().create_trx(log_handler()); // 此时已经加载好 log handler 了。
+  rc = table->get_record_scanner(scanner, trx, ReadWriteMode::READ_ONLY);
+  if (rc != RC::SUCCESS) {
+    LOG_ERROR("Failed to open scanner for table: %s, rc=%s", table->name(), strrc(rc));
+    return rc;
+  }
+
+  Record record;
+  RowTuple tuple_;
+  Value value;
+  string view_name;
+  string view_description;
+  tuple_.set_schema(table, table->table_meta().field_metas());
+  while (OB_SUCC(scanner->next(record))) {
+    tuple_.set_record(&record);
+    rc = tuple_.cell_at(0, value);
+    if (rc != RC::SUCCESS) {
+      LOG_ERROR("init views: Failed to get value from tuple. rc=%s", strrc(rc));
+      return rc;
+    }
+    view_name = value.get_string();
+    rc = tuple_.cell_at(1, value);
+    if (rc != RC::SUCCESS) {
+      LOG_ERROR("init views: Failed to get value from tuple. rc=%s", strrc(rc));
+      return rc;
+    }
+    view_description = value.get_string();
+    rc = tuple_.cell_at(2, value);
+    if (rc != RC::SUCCESS) {
+      LOG_ERROR("init views: Failed to get value from tuple. rc=%s", strrc(rc));
+      return rc;
+    }
+  
+    string attrs_str = value.get_string();
+    vector<string> attrs_name;
+    // , 分割
+    split_string(attrs_str, ",", attrs_name);
+
+    View *view = new View(view_name, attrs_name, view_description, next_view_id_++, this);
+    opened_views_[view_name] = view;
+    LOG_DEBUG("init views: view_name=%s, view_description=%s, is_updatable=%d", view_name.c_str(), view_description.c_str());
+  }
+  delete scanner;
+  return rc;
+}
 RC Db::open_all_tables()
 {
   vector<string> table_meta_files;

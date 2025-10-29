@@ -225,6 +225,7 @@ public:
   unique_ptr<Expression> copy() const override
   {
     auto ptr = make_unique<FieldExpr>(field_);
+    ptr->set_alias(alias_);
     ptr->set_name(name());
     return ptr;
   }
@@ -239,6 +240,8 @@ public:
 
   const char *table_name() const { return field_.table_name(); }
   const char *field_name() const { return field_.field_name(); }
+  const char *alias() const { return alias_.c_str(); }
+  void        set_alias(const string &alias) { alias_ = alias; }
 
   RC get_column(Chunk &chunk, Column &column) override;
 
@@ -246,6 +249,7 @@ public:
 
 private:
   Field field_;
+  string alias_;
 };
 
 /**
@@ -700,6 +704,7 @@ public:
   int value_length() const override { return child_->value_length(); }
 
   unique_ptr<Expression> &child() { return child_; }
+  Expression             *child_ptr() const { return child_.get(); }
 
   unique_ptr<Expression> copy() const override
   {
