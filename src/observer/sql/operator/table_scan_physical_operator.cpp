@@ -31,7 +31,7 @@ RC TableScanPhysicalOperator::open(Trx *trx)
       return rc;
     }
     record_scanner_ = scanner;
-    tuple_.set_schema(view, view->table_meta().field_metas());
+    tuple_.set_schema(view, view->table_meta().field_metas(),table_alias_);
     trx_ = trx;
     return rc;
   }

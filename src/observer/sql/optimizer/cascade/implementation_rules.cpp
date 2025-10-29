@@ -48,7 +48,7 @@ void LogicalGetToPhysicalSeqScan::transform(OperatorNode* input,
   }
 
   Table *table = table_get_oper->table();
-  auto table_scan_oper = new TableScanPhysicalOperator(table, table_get_oper->read_write_mode());
+  auto table_scan_oper = new TableScanPhysicalOperator(table, table_get_oper->table_alias(), table_get_oper->read_write_mode());
   table_scan_oper->set_predicates(std::move(phys_preds));
   auto oper = unique_ptr<OperatorNode>(table_scan_oper);
 

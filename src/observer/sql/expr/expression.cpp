@@ -113,7 +113,10 @@ Expression* is_field_based(Expression *expr)
 
 RC FieldExpr::get_value(const Tuple &tuple, Value &value) const
 {
-  return tuple.find_cell(TupleCellSpec(table_name(), field_name()), value);
+  if(alias_.empty())
+    return tuple.find_cell(TupleCellSpec(table_name(), field_.field_name()), value);
+  else
+    return tuple.find_cell(TupleCellSpec(alias_.c_str(), field_name()), value);
 }
 
 bool FieldExpr::equal(const Expression &other) const

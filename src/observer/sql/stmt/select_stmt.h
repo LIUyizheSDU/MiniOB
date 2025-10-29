@@ -47,10 +47,12 @@ public:
   FilterStmt                    *having_filter() const { return having_filter_; }
   vector<pair<unique_ptr<Expression>, bool>> &order_by() { return order_by_; }
   string &base_dir()  { return base_dir_; }
+  const vector<string> &table_alias() const { return table_alias_; }
   
 private:
   vector<unique_ptr<Expression>> query_expressions_;
   vector<Table *>                tables_;
+  vector<string>                 table_alias_;
   FilterStmt                    *filter_stmt_ = nullptr;
   FilterStmt                    *having_filter_ = nullptr;
   vector<unique_ptr<Expression>> group_by_;

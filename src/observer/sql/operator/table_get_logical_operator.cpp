@@ -16,9 +16,14 @@ See the Mulan PSL v2 for more details. */
 #include "sql/optimizer/cascade/property.h"
 #include "catalog/catalog.h"
 
-TableGetLogicalOperator::TableGetLogicalOperator(Table *table, ReadWriteMode mode)
-    : LogicalOperator(), table_(table), mode_(mode)
+TableGetLogicalOperator::TableGetLogicalOperator(Table *table, const string &table_alias, ReadWriteMode mode)
+    : LogicalOperator(), table_(table), table_alias_(table_alias), mode_(mode)
 {}
+
+TableGetLogicalOperator::TableGetLogicalOperator(Table *table,  ReadWriteMode mode)
+    : LogicalOperator(), table_(table),  mode_(mode)
+{}
+
 
 void TableGetLogicalOperator::set_predicates(vector<unique_ptr<Expression>> &&exprs)
 {

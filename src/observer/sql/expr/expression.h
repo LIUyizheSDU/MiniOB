@@ -239,6 +239,8 @@ public:
 
   const char *table_name() const { return field_.table_name(); }
   const char *field_name() const { return field_.field_name(); }
+  const char *alias() const { return alias_.c_str(); }
+  void        set_alias(const string &alias) { alias_ = alias; }
 
   RC get_column(Chunk &chunk, Column &column) override;
 
@@ -246,6 +248,7 @@ public:
 
 private:
   Field field_;
+  string alias_;
 };
 
 /**
