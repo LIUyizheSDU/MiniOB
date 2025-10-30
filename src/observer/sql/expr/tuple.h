@@ -235,7 +235,12 @@ public:
       cell.set_text(text_data.str, text_data.len, true);
     } else if (field_meta->type() == AttrType::VECTORS) {
         // TODO load vector data
-        return RC::UNIMPLEMENTED;
+        VectorData vector_data;
+        memcpy(&vector_data, this->record_->data() + field_meta->offset(), field_meta->len());
+        table_->load_vector(&vector_data);
+        cell.set_type(AttrType::VECTORS);
+        cell.set_vector(vector_data, true);
+        return RC::SUCCESS;
     } else {
       cell.set_type(field_meta->type());
       cell.set_data(this->record_->data() + field_meta->offset(), field_meta->len());

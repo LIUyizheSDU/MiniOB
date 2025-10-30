@@ -55,7 +55,11 @@ RC FieldMeta::init(const char *name, AttrType attr_type, int attr_offset, int at
   visible_     = visible;
   field_id_ = field_id;
   nullable_ = nullable;
-
+  if(attr_type_ == AttrType::VECTORS) {
+    attr_len_=VectorData::field_size;
+    vec_dim_ = attr_len;
+  } 
+    
   LOG_INFO("Init a field with name=%s", name);
   return RC::SUCCESS;
 }

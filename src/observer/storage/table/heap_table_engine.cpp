@@ -207,7 +207,20 @@ RC HeapTableEngine::record_to_values(const Record &record, vector<Value> &values
       value.set_type(AttrType::CHARS);
       value.set_data(text_data.str, static_cast<int>(strlen(text_data.str)));
       values.push_back(value);
-    } else {
+    } 
+    else if (field_meta.type() == AttrType::VECTORS) {
+      VectorData disk_vd;
+      memcpy(&disk_vd, record.data() + field_meta.offset(), VectorData::field_size);
+
+      RC rc = table_->load_vector(&disk_vd);
+      if (rc != RC::SUCCESS) {
+        LOG_ERROR("Failed to load vector data. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+        return rc;
+      }
+      value.set_vector(disk_vd, true);   // Value 接管内存
+      values.push_back(value);
+    } 
+    else {
       value.set_type(field_meta.type());
       value.set_data(record.data() + field_meta.offset(), field_meta.len());
       values.push_back(value);

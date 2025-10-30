@@ -13,7 +13,7 @@ See the Mulan PSL v2 for more details. */
 //
 
 #pragma once
-
+#include "common/type/vector_type.h"
 #include "common/lang/string.h"
 #include "common/lang/memory.h"
 #include "common/type/attr_type.h"
@@ -94,6 +94,8 @@ public:
   void set_boolean(bool val);
   void set_date(const char *data, int length);
   void set_text(const char *s, int len, bool give_ownership = false);
+  void set_vector(const VectorData &vec, bool own = false);
+  void set_vector(const char *json); 
   void set_null() { this->attr_type_ = AttrType::NULLS; this->length_ = sizeof(int);this->value_.int_value_ = 0; }
 
   string to_string() const;
@@ -114,6 +116,7 @@ public:
   float  get_float() const;
   string get_string() const;
   bool   get_boolean() const;
+  VectorData get_vector() const;
   int data_length() const
   {
     if (attr_type_ == AttrType::CHARS) {
@@ -133,6 +136,7 @@ public:
   void set_string(const char *s, int len = 0);
   void set_date(int val);
   void set_string_from_other(const Value &other);
+  static void delete_vector_if_own(Value &v);
 
 private:
   AttrType attr_type_ = AttrType::UNDEFINED;
@@ -144,6 +148,7 @@ private:
     float   float_value_;
     bool    bool_value_;
     char   *pointer_value_;
+    VectorData vector_value_; 
     TextData       text_value_;
   } value_ = {.int_value_ = 0};
 
@@ -182,6 +187,10 @@ namespace std {
         }
         case AttrType::NULLS: {
           return std::hash<int>()(0);
+        }
+        case AttrType::VECTORS: {
+          const VectorData &vd = value.get_vector();
+          return std::hash<float>()(vd.dim);
         }
         case AttrType::UNDEFINED:
         default: {

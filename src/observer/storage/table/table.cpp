@@ -130,9 +130,9 @@ RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, c
       return RC::IOERR_OPEN;
     }
     close(fd);
-    // 涵神 TODO
-
-   // vector_data_manager_ = VectorDataManager::create(this);
+    // 向量 TODO
+    vector_data_offset_ = 0;  
+    // vector_data_manager_ = VectorDataManager::create(this);
   }
 
 
@@ -475,6 +475,111 @@ RC Table::dump_text(TextData *data) const
   data->offset = end;
   return RC::SUCCESS;
 }
+RC Table::dump_vector(VectorData *vd) const
+{
+  string vf = vector_data_file();
+  FILE *file = fopen(vf.c_str(), "ab");
+  if (!file) {
+    LOG_ERROR("open vector file %s failed: %s", vf.c_str(), strerror(errno));
+    return RC::IOERR_OPEN;
+  }
+
+  // 使用RAII确保文件关闭
+  //std::unique_ptr<FILE, decltype(&fclose)> file_guard(file, &fclose);
+
+  size_t dim = vd->dim;
+  if (fwrite(&dim, sizeof(dim), 1, file) != 1) {
+    LOG_ERROR("write dim failed: %s", strerror(errno));
+    fclose(file);
+    return RC::IOERR_WRITE;
+  }
+
+  if (fwrite(vd->vector, sizeof(float), dim, file) != dim) {
+    LOG_ERROR("write vector data failed: %s", strerror(errno));
+    fclose(file);
+    return RC::IOERR_WRITE;
+  }
+
+  if (fflush(file) != 0) {
+    LOG_ERROR("flush vector data failed: %s", strerror(errno));
+    fclose(file);
+    return RC::IOERR_WRITE;
+  }
+  fclose(file);
+  return RC::SUCCESS;
+}
+RC Table::load_vector(VectorData *data) const
+{
+  std::string vector_file = vector_data_file();
+  FILE *file = fopen(vector_file.c_str(), "rb");
+  if (!file) {
+    LOG_WARN("failed to open table vector data file %s: %s", vector_file.c_str(), strerror(errno));
+    return RC::IOERR_OPEN;
+  }
+
+  // 使用RAII确保文件关闭
+ // std::unique_ptr<FILE, decltype(&fclose)> file_guard(file, &fclose);
+
+  // 定位到向量数据偏移位置
+  if (fseek(file, data->offset, SEEK_SET) != 0) {
+    LOG_WARN("failed to seek vector data at offset %zu: %s", data->offset, strerror(errno));
+    fclose(file);
+    return RC::IOERR_SEEK;
+  }
+
+  // 读取向量维度
+  size_t dim = 0;
+  if (fread(&dim, sizeof(dim), 1, file) != 1) {
+    LOG_WARN("failed to read vector dimension: %s", strerror(errno));
+    fclose(file);
+    return RC::IOERR_READ;
+  }
+
+  // 验证维度一致性
+  if (data->dim != 0 && data->dim != dim) {
+    LOG_WARN("vector dimension mismatch: expected %zu, got %zu", data->dim, dim);
+    fclose(file);
+    return RC::INVALID_ARGUMENT;
+  }
+
+  data->dim = dim;
+
+  // 分配内存存储向量数据
+  // if (data->vector != nullptr) {
+  //   delete[] reinterpret_cast<float*>(data->vector);
+  // }
+  //ASSERT(data->vector == nullptr, "%s","vector data pointer must be null before loading");
+  data->vector = new float[dim];
+
+  // 读取向量数据
+  size_t total_read = 0;
+  while (total_read < dim) {
+    size_t read_count = fread(const_cast<float*>(data->vector) + total_read, 
+                             sizeof(float), dim - total_read, file);
+    if (read_count == 0) {
+      if (feof(file)) {
+        LOG_WARN("unexpected end of file while reading vector data");
+        break;
+      } else if (ferror(file)) {
+        LOG_WARN("failed to read vector data: %s", strerror(errno));
+        delete[] const_cast<float*>(data->vector);
+        data->vector = nullptr;
+        return RC::IOERR_READ;
+      }
+    }
+    total_read += read_count;
+  }
+  fclose(file);
+  // 检查是否读取完整
+  if (total_read != dim) {
+    LOG_WARN("incomplete vector data read: expected %zu floats, got %zu", dim, total_read);
+    delete[] const_cast<float*>(data->vector);
+    data->vector = nullptr;
+    return RC::IOERR_READ;
+  }
+
+  return RC::SUCCESS;
+}
 RC Table::set_value_to_record(char *record_data, const Value &value, const FieldMeta *field)
 {
   size_t copy_len = min(value.data_length(), field->len());
@@ -484,8 +589,26 @@ RC Table::set_value_to_record(char *record_data, const Value &value, const Field
     this->dump_text(&text_data_updated);  // 不能原地修改value 中的TextData.offset
     memcpy(record_data + field->offset(), &text_data_updated, copy_len);
   } else if (field->type() == AttrType::VECTORS) {
-    // TODO 涵神 vector data manager
-
+    // 向量 TODO vector data manager
+    const auto *tmp = reinterpret_cast<const VectorData *>(value.data());
+    if(tmp->dim != field->vec_dim()) {
+      LOG_WARN("vector dimension mismatch: field dim=%zu, value dim=%zu", field->vec_dim(), tmp->dim);
+      return RC::INVALID_ARGUMENT;
+    }
+    LOG_INFO("vd=%p, vd->dim=%zu, vd->vector=%p", tmp, tmp->dim, tmp->vector);
+    auto* vd = const_cast<VectorData*>(tmp);
+    RC rc = dump_vector(vd);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("dump vector data failed");
+      return rc;
+    }
+    VectorData disk_vd;
+    disk_vd.offset = vector_data_offset_;
+    disk_vd.dim    = vd->dim;
+    disk_vd.vector = nullptr;
+    memcpy(record_data + field->offset(), &disk_vd, VectorData::field_size);
+    vector_data_offset_ += sizeof(vd->dim) + sizeof(float)*vd->dim;
+    return RC::SUCCESS;
     
   } else {
     if(value.attr_type() == AttrType::CHARS && copy_len < field->len())

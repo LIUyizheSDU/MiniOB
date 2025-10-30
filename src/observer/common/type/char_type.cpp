@@ -54,6 +54,13 @@ RC CharType::cast_to(const Value &val, AttrType type, Value &result) const
     //   result.set_float(to);
     //   break;
     // }
+    case AttrType::VECTORS: {
+      // 复用 Value 里已经写好的 JSON 解析
+      Value tmp;
+      tmp.set_vector(val.value_.pointer_value_);   // 会 new float[] 并接管
+      result = std::move(tmp);                     // 把所有权交给 result
+      return RC::SUCCESS;
+    }
     case AttrType::TEXTS: {
       if (val.length() > 65535) {
         LOG_WARN("text field length %d is greater than max length 65535", val.length());

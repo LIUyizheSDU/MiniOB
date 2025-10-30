@@ -120,6 +120,12 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
     case ExprType::MATCH: {
       return bind_match_expression(expr, bound_expressions,db);
     } break;
+    case ExprType::Str2Vec: {
+      return bind_s2v_expression(expr, bound_expressions,db);
+    } break;
+    case ExprType::Vec2Str: {
+      return bind_v2s_expression(expr, bound_expressions,db);
+    } break;
     default: {
       LOG_WARN("unknown expression type: %d", static_cast<int>(expr->type()));
       return RC::INTERNAL;
@@ -350,7 +356,68 @@ RC ExpressionBinder::bind_match_expression(
   bound_expressions.emplace_back(std::move(expr));
   return RC::SUCCESS;
 }
+RC ExpressionBinder::bind_v2s_expression(
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db)
+{
+  if (nullptr == expr) {
+    return RC::SUCCESS;
+  }
 
+  auto cast_expr = static_cast<Vec2StrExpr *>(expr.get());
+
+  vector<unique_ptr<Expression>> child_bound_expressions;
+  unique_ptr<Expression>        &child_expr = cast_expr->child();
+
+  RC rc = bind_expression(child_expr, child_bound_expressions,db);
+  if (rc != RC::SUCCESS) {
+    return rc;
+  }
+
+  if (child_bound_expressions.size() != 1) {
+    LOG_WARN("invalid children number of cast expression: %d", child_bound_expressions.size());
+    return RC::INVALID_ARGUMENT;
+  }
+
+  unique_ptr<Expression> &child = child_bound_expressions[0];
+  if (child.get() == child_expr.get()) {
+    return RC::SUCCESS;
+  }
+
+  child_expr.reset(child.release());
+  bound_expressions.emplace_back(std::move(expr));
+  return RC::SUCCESS;
+}
+RC ExpressionBinder::bind_s2v_expression(
+    unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db)
+{
+  if (nullptr == expr) {
+    return RC::SUCCESS;
+  }
+
+  auto cast_expr = static_cast<Str2VecExpr *>(expr.get());
+
+  vector<unique_ptr<Expression>> child_bound_expressions;
+  unique_ptr<Expression>        &child_expr = cast_expr->child();
+
+  RC rc = bind_expression(child_expr, child_bound_expressions,db);
+  if (rc != RC::SUCCESS) {
+    return rc;
+  }
+
+  if (child_bound_expressions.size() != 1) {
+    LOG_WARN("invalid children number of cast expression: %d", child_bound_expressions.size());
+    return RC::INVALID_ARGUMENT;
+  }
+
+  unique_ptr<Expression> &child = child_bound_expressions[0];
+  if (child.get() == child_expr.get()) {
+    return RC::SUCCESS;
+  }
+
+  child_expr.reset(child.release());
+  bound_expressions.emplace_back(std::move(expr));
+  return RC::SUCCESS;
+}
 RC ExpressionBinder::bind_length_expression(
     unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db)
 {

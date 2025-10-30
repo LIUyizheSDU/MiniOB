@@ -57,6 +57,8 @@ enum class ExprType
   LENGTH,
   MATCH,
   ROUND,
+  Str2Vec,
+  Vec2Str,
   DATE_FORMAT
 
 };
@@ -1010,3 +1012,108 @@ private:
   Value                 query;
   FullTextIndex* index_ = nullptr;
 };
+
+
+class Str2VecExpr : public Expression
+{
+public:
+  Str2VecExpr(unique_ptr<Expression> child) : child_(std::move(child)) {}
+  virtual ~Str2VecExpr() = default;
+
+  ExprType type() const override { return ExprType::Str2Vec;}
+
+  AttrType value_type() const override { return AttrType::VECTORS; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<Str2VecExpr>(child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    child_->get_value(tuple, value);
+    // if(value.attr_type() == AttrType::VECTORS) {
+    //   return RC::SUCCESS;
+    // }
+    if (value.attr_type() != AttrType::CHARS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    Value tmp = value;
+    Value::cast_to(tmp, AttrType::VECTORS,value);
+    return RC::SUCCESS;
+  }
+
+  unique_ptr<Expression> &child() { return child_; }
+
+  RC try_get_value(Value &value) const override
+  {
+    child_->try_get_value(value);
+    // if(value.attr_type() == AttrType::VECTORS) {
+    //   return RC::SUCCESS;
+    // }
+    if (value.attr_type() != AttrType::CHARS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    Value tmp = value;
+    Value::cast_to(tmp, AttrType::VECTORS,value);
+    return RC::SUCCESS;
+  }
+
+private:
+  unique_ptr<Expression> child_;
+};
+
+
+class Vec2StrExpr : public Expression
+{
+public:
+  Vec2StrExpr(unique_ptr<Expression> child) : child_(std::move(child)) {}
+  virtual ~Vec2StrExpr() = default;
+
+  ExprType type() const override { return ExprType::Vec2Str; }
+
+  AttrType value_type() const override { return AttrType::CHARS; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<Vec2StrExpr>(child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    child_->get_value(tuple, value);
+    
+    if (value.attr_type() != AttrType::VECTORS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    
+    string str_value;
+    str_value = value.to_string();
+    value.set_string(str_value.c_str());
+    return RC::SUCCESS;
+  }
+
+  unique_ptr<Expression> &child() { return child_; }
+
+  RC try_get_value(Value &value) const override
+  {
+    child_->try_get_value(value);
+    
+    if (value.attr_type() != AttrType::VECTORS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    
+    string str_value;
+    str_value = value.to_string();
+    value.set_string(str_value.c_str());
+    return RC::SUCCESS;
+  }
+
+private:
+  unique_ptr<Expression> child_;
+};
+

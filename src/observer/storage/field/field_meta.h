@@ -44,6 +44,7 @@ public:
   int         field_id() const;
   bool        nullable() const;
   void        set_name(string new_name);
+  int        vec_dim() const { return vec_dim_; }
 
 public:
   void desc(ostream &os) const;
@@ -60,4 +61,5 @@ protected:
   bool     visible_;
   int      field_id_;
   bool     nullable_;  // 是否允许为NULL
+  int      vec_dim_=0;    // 向量维度
 };
