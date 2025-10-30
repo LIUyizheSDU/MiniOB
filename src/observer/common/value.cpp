@@ -438,7 +438,13 @@ void Value::set_vector(const VectorData &vec, bool own)
   own_data_                = own;
   value_.vector_value_.dim   = vec.dim;
   value_.vector_value_.offset= vec.offset;
-  value_.vector_value_.vector= nullptr;
+  if(own) {
+    value_.vector_value_.vector= vec.vector;
+  } else if (vec.vector != nullptr && vec.dim > 0) {
+    value_.vector_value_.vector=new float[vec.dim];
+    memcpy((void*)value_.vector_value_.vector, vec.vector, sizeof(float)*vec.dim);
+  }
+  
 }
 
 void Value::set_vector(const char *json)

@@ -410,6 +410,105 @@ RC Table::dump_text(TextData *data) const
   data->offset = end;
   return RC::SUCCESS;
 }
+RC Table::dump_vector(VectorData *vd)
+{
+  string vf = vector_data_file();
+  FILE *file = fopen(vf.c_str(), "ab");
+  if (!file) {
+    LOG_ERROR("open vector file %s failed: %s", vf.c_str(), strerror(errno));
+    return RC::IOERR_OPEN;
+  }
+
+  // 使用RAII确保文件关闭
+  std::unique_ptr<FILE, decltype(&fclose)> file_guard(file, &fclose);
+
+  size_t dim = vd->dim;
+  if (fwrite(&dim, sizeof(dim), 1, file) != 1) {
+    LOG_ERROR("write dim failed: %s", strerror(errno));
+    return RC::IOERR_WRITE;
+  }
+
+  if (fwrite(vd->vector, sizeof(float), dim, file) != dim) {
+    LOG_ERROR("write vector data failed: %s", strerror(errno));
+    return RC::IOERR_WRITE;
+  }
+
+  if (fflush(file) != 0) {
+    LOG_ERROR("flush vector data failed: %s", strerror(errno));
+    return RC::IOERR_WRITE;
+  }
+
+  return RC::SUCCESS;
+}
+RC Table::load_vector(VectorData *data) const
+{
+  std::string vector_file = vector_data_file();
+  FILE *file = fopen(vector_file.c_str(), "rb");
+  if (!file) {
+    LOG_WARN("failed to open table vector data file %s: %s", vector_file.c_str(), strerror(errno));
+    return RC::IOERR_OPEN;
+  }
+
+  // 使用RAII确保文件关闭
+  std::unique_ptr<FILE, decltype(&fclose)> file_guard(file, &fclose);
+
+  // 定位到向量数据偏移位置
+  if (fseek(file, data->offset, SEEK_SET) != 0) {
+    LOG_WARN("failed to seek vector data at offset %zu: %s", data->offset, strerror(errno));
+    return RC::IOERR_SEEK;
+  }
+
+  // 读取向量维度
+  size_t dim = 0;
+  if (fread(&dim, sizeof(dim), 1, file) != 1) {
+    LOG_WARN("failed to read vector dimension: %s", strerror(errno));
+    return RC::IOERR_READ;
+  }
+
+  // 验证维度一致性
+  if (data->dim != 0 && data->dim != dim) {
+    LOG_WARN("vector dimension mismatch: expected %zu, got %zu", data->dim, dim);
+    return RC::INVALID_ARGUMENT;
+  }
+
+  data->dim = dim;
+
+  // 分配内存存储向量数据
+  // if (data->vector != nullptr) {
+  //   delete[] reinterpret_cast<float*>(data->vector);
+  // }
+  ASSERT(data->vector == nullptr, "%s","vector data pointer must be null before loading");
+  data->vector = new float[dim];
+
+  // 读取向量数据
+  size_t total_read = 0;
+  while (total_read < dim) {
+    size_t read_count = fread(reinterpret_cast<float*>(data->vector) + total_read, 
+                             sizeof(float), dim - total_read, file);
+    if (read_count == 0) {
+      if (feof(file)) {
+        LOG_WARN("unexpected end of file while reading vector data");
+        break;
+      } else if (ferror(file)) {
+        LOG_WARN("failed to read vector data: %s", strerror(errno));
+        delete[] const_cast<float*>(data->vector);
+        data->vector = nullptr;
+        return RC::IOERR_READ;
+      }
+    }
+    total_read += read_count;
+  }
+
+  // 检查是否读取完整
+  if (total_read != dim) {
+    LOG_WARN("incomplete vector data read: expected %zu floats, got %zu", dim, total_read);
+    delete[] const_cast<float*>(data->vector);
+    data->vector = nullptr;
+    return RC::IOERR_READ;
+  }
+
+  return RC::SUCCESS;
+}
 RC Table::set_value_to_record(char *record_data, const Value &value, const FieldMeta *field)
 {
   size_t copy_len = min(value.data_length(), field->len());
@@ -422,26 +521,14 @@ RC Table::set_value_to_record(char *record_data, const Value &value, const Field
     // 向量 TODO vector data manager
     const auto *vd = reinterpret_cast<const VectorData *>(value.data());
     LOG_INFO("vd=%p, vd->dim=%zu, vd->vector=%p", vd, vd->dim, vd->vector);
-    string vf = vector_data_file();
-    int fd = ::open(vf.c_str(), O_WRONLY | O_APPEND | O_CLOEXEC, 0644);
-    if (fd < 0) {
-      LOG_ERROR("open vector file %s failed: %s", vf.c_str(), strerror(errno));
-      return RC::IOERR_OPEN;
+    RC rc = dump_vector(vd);
+    if (rc != RC::SUCCESS) {
+      LOG_WARN("dump vector data failed");
+      return rc;
     }
-    size_t dim = vd->dim;
-    if (write(fd, &dim, sizeof(dim)) != sizeof(dim)) {
-      LOG_ERROR("write dim failed: %s", strerror(errno));
-      close(fd); return RC::IOERR_WRITE;
-    }
-    if (write(fd, vd->vector, sizeof(float)*dim) != sizeof(float)*dim) {
-      LOG_ERROR("write vector data failed: %s", strerror(errno));
-      close(fd); return RC::IOERR_WRITE;
-    }
-    close(fd);
-
     VectorData disk_vd;
     disk_vd.offset = vector_data_offset_;
-    disk_vd.dim    = dim;
+    disk_vd.dim    = value.vector_dim();
     disk_vd.vector = nullptr;
     memcpy(record_data + field->offset(), &disk_vd, VectorData::field_size);
     vector_data_offset_ += sizeof(dim) + sizeof(float)*dim;

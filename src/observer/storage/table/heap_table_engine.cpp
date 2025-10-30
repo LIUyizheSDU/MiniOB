@@ -212,24 +212,12 @@ RC HeapTableEngine::record_to_values(const Record &record, vector<Value> &values
       VectorData disk_vd;
       memcpy(&disk_vd, record.data() + field_meta.offset(), VectorData::field_size);
 
-      float *vec = new float[disk_vd.dim];
-      string vf  = table_->vector_data_file();
-      int fd     = ::open(vf.c_str(), O_RDONLY | O_CLOEXEC);
-      if (fd < 0) {
-        LOG_ERROR("open vector file %s failed: %s", vf.c_str(), strerror(errno));
-        delete[] vec;
-        return RC::IOERR_OPEN;
+      RC rc = table_->load_vector(&disk_vd);
+      if (rc != RC::SUCCESS) {
+        LOG_ERROR("Failed to load vector data. table name=%s, rc=%s", table_meta_->name(), strrc(rc));
+        return rc;
       }
-      if (pread(fd, vec, sizeof(float) * disk_vd.dim,
-                disk_vd.offset + sizeof(size_t)) != sizeof(float) * disk_vd.dim) {
-        close(fd);
-        delete[] vec;
-        return RC::IOERR_READ;
-      }
-      close(fd);
-
-      VectorData mem_vd{disk_vd.offset, disk_vd.dim, vec};
-      value.set_vector(mem_vd, true);   // Value 接管内存
+      value.set_vector(disk_vd, true);   // Value 接管内存
       values.push_back(value);
     } 
     else {

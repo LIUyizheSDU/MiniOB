@@ -130,6 +130,8 @@ public:
   RC rollback_unique_index(vector<Record> &old_records,vector<Record> &new_records,int nums,vector<bool>& undelete_flags);
   RC dump_text(TextData *data) const;
   RC load_text(TextData *data) const;
+  RC dump_vector(VectorData *data) const;
+  RC load_vector(VectorData *data) const;
   string text_data_file() const;
   string vector_data_file() const;
 
