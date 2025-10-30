@@ -35,4 +35,8 @@ public:
 
   vector<unique_ptr<Expression>>       &expressions() { return expressions_; }
   const vector<unique_ptr<Expression>> &expressions() const { return expressions_; }
+  void set_limit(int val) { this->limit_ = val;  }
+  int  limit() const { return this->limit_; }
+private:
+  int limit_;
 };

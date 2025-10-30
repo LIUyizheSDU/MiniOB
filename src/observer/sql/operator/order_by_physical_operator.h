@@ -59,7 +59,7 @@ private:
   vector<pair<unique_ptr<Expression>, bool>> order_by_;
   vector<vector<Value>*> tuples_;  // Current batch of tuples (max batch_size_)
   int current_emit_index_;
-  const int batch_size_ = 8192*10;
+  const int batch_size_ = 8192 << 2;
   int batch_num_;  // Number of sorted batches on disk
   int current_loading_batch_index_;  // Which batch we are currently loading from
   int merged_batch_num_;  // Number of merged batches (for final result)

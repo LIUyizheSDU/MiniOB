@@ -158,6 +158,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         STRING_TO_VECTOR
         VECTOR_TO_STRING
         DISTANCE
+        LIMIT
 
         
 
@@ -212,6 +213,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <condition>           condition
 %type <value>               value
 %type <number>              number
+%type <number>              limit_num
 %type <cstring>             relation
 %type <cstring>             agg_name
 %type <comp>                comp_op
@@ -786,7 +788,7 @@ update_stmt:      /*  update 语句的语法解析树*/
 
 
 select_stmt:        /*  select 语句的语法解析树*/
-        SELECT expression_list FROM alias_rel_list join_list COMMA alias_rel_list where group_by having_list order_by_list
+        SELECT expression_list FROM alias_rel_list join_list COMMA alias_rel_list where group_by having_list order_by_list limit_num
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -837,8 +839,9 @@ select_stmt:        /*  select 语句的语法解析树*/
         $$->selection.order_by.swap(*$11);
         delete $11;
       }
+      $$->selection.limit = $12;
     }
-    | SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list
+    | SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list limit_num
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -880,6 +883,7 @@ select_stmt:        /*  select 语句的语法解析树*/
         $$->selection.order_by.swap(*$9);
         delete $9;
       }
+      $$ -> selection.limit = $10;
     }
     | SELECT expression_list {
       $$ = new ParsedSqlNode(SCF_SELECT_EXPR);
@@ -890,6 +894,14 @@ select_stmt:        /*  select 语句的语法解析树*/
     }
     ;
 
+limit_num:
+    /*empty*/
+    {
+      $$ = (int)-1;
+    }
+    | LIMIT number {
+      $$=(int)$2;
+    }
 
 union_stmt:
       select_stmt union_op select_stmt 

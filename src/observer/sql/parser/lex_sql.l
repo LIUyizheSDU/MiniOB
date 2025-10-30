@@ -161,6 +161,7 @@ PRIMARY                                 RETURN_TOKEN(PRIMARY);
 KEY                                     RETURN_TOKEN(KEY);
 ANALYZE                                 RETURN_TOKEN(ANALYZE);
 UNION                                   RETURN_TOKEN(UNION);
+LIMIT                                   RETURN_TOKEN(LIMIT);
 ALL                                     RETURN_TOKEN(ALL);
 NOT{WHITE_SPACE}LIKE                    RETURN_TOKEN(NOT_LK);
 NOT                                     RETURN_TOKEN(NOT);

@@ -45,6 +45,10 @@ RC ProjectPhysicalOperator::next()
   if (children_.empty()) {
     return RC::RECORD_EOF;
   }
+  if(curr_count_==limit_ && limit_>=0) {
+    return RC::RECORD_EOF;
+  }
+  curr_count_++;
   return children_[0]->next();
 }
 

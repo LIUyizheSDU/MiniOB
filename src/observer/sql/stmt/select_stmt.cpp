@@ -176,6 +176,7 @@ RC SelectStmt::create(Db *db, SelectSqlNode &select_sql, Stmt *&stmt,BinderConte
   select_stmt->order_by_.swap(order_by_expressions);
   select_stmt->base_dir_ = db->path();
   select_stmt->table_alias_ = std::move(table_alias);
+  select_stmt->limit_ = select_sql.limit;
   stmt                      = select_stmt;
   return RC::SUCCESS;
 }

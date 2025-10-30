@@ -329,6 +329,7 @@ RC PhysicalPlanGenerator::create_plan(ProjectLogicalOperator &project_oper, uniq
   if (child_phy_oper) {
     project_operator->add_child(std::move(child_phy_oper));
   }
+  project_operator->set_limit(project_oper.limit());
 
   oper = std::move(project_operator);
 

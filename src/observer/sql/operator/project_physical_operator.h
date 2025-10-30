@@ -47,8 +47,12 @@ public:
 
   RC tuple_schema(TupleSchema &schema) const override;
   vector<unique_ptr<Expression>> &expressions() { return expressions_; }
+  void set_limit(int val) { this->limit_ = val;  }
+  int  limit() const { return this->limit_; }
 
 private:
   vector<unique_ptr<Expression>>          expressions_;
   ExpressionTuple<unique_ptr<Expression>> tuple_;
+  int                                      limit_;
+  int curr_count_ = 0;
 };

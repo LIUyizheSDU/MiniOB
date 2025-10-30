@@ -212,6 +212,7 @@ RC LogicalPlanGenerator::create_plan(SelectStmt *select_stmt, unique_ptr<Logical
   if (*last_oper) {
     project_oper->add_child(std::move(*last_oper));
   }
+  project_oper->set_limit(select_stmt->limit());
 
   logical_operator = std::move(project_oper);
   return RC::SUCCESS;

@@ -48,6 +48,7 @@ public:
   vector<pair<unique_ptr<Expression>, bool>> &order_by() { return order_by_; }
   string &base_dir()  { return base_dir_; }
   const vector<string> &table_alias() const { return table_alias_; }
+  int limit() const { return limit_; }
   
 private:
   vector<unique_ptr<Expression>> query_expressions_;
@@ -58,4 +59,5 @@ private:
   vector<unique_ptr<Expression>> group_by_;
   vector<pair<unique_ptr<Expression>, bool>> order_by_;  ///< order by clause, pair<column_name, is_asc>
   string base_dir_;
+  int   limit_ = -1;
 };

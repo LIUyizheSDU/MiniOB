@@ -113,6 +113,7 @@ struct SelectSqlNode
   vector<unique_ptr<Expression>> group_by;     ///< group by clause
   vector<ConditionSqlNode>       having;       ///< having clause
   vector<pair<unique_ptr<Expression>, bool>> order_by;     ///< order by clause
+  int limit = -1;
 };
 
 
