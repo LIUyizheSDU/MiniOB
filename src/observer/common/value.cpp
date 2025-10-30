@@ -449,35 +449,50 @@ void Value::set_vector(const VectorData &vec, bool own)
 
 void Value::set_vector(const char *json)
 {
-  reset();
-  if (!json || *json != '[') {
-    set_null();
-    return;
-  }
+    reset();
+    if (!json || *json != '[') {
+        set_null();
+        return;
+    }
 
-  /* 简易解析，支持 "[f0,f1,...,fn]" */
-  std::vector<float> tmp;
-  char *end = nullptr;
-  float v = std::strtof(json + 1, &end);
-  while (end && *end != ']') {
-    tmp.push_back(v);
-    if (*end != ',') break;
-    v = std::strtof(end + 1, &end);
-  }
-  tmp.push_back(v);  // 最后一个元素
-  if (tmp.empty()) {
-    set_null();
-    return;
-  }
+    std::vector<float> tmp;
+    const char *p = json + 1;          // 跳过 '['
+    while (1) {
+        char *end = nullptr;
+        float v = std::strtof(p, &end);
 
-  /* 把内存交给 Value 自己管理 */
-  float *buf = new float[tmp.size()];
-  memcpy(buf, tmp.data(), sizeof(float) * tmp.size());
+        /* 关键：strtof 失败时 end == p */
+        if (end == p) {
+            set_null();
+            return;
+        }
 
-  attr_type_               = AttrType::VECTORS;
-  length_                  = VectorData::field_size;
-  own_data_                = true;                // 关键！
-  value_.vector_value_.dim   = tmp.size();
-  value_.vector_value_.offset= 0;                 // 写磁盘时才会填
-  value_.vector_value_.vector= buf;               // 让 union 持有裸指针
+        tmp.push_back(v);
+        p = end;
+
+        /* 跳过空白 */
+        while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r') ++p;
+
+        if (*p == ']') break;        // 正常结束
+        if (*p != ',') {               // 非法字符
+            set_null();
+            return;
+        }
+        ++p;                           // 跳过 ','
+    }
+
+    if (tmp.empty()) {
+        set_null();
+        return;
+    }
+
+    float *buf = new float[tmp.size()];
+    memcpy(buf, tmp.data(), sizeof(float) * tmp.size());
+
+    attr_type_                 = AttrType::VECTORS;
+    length_                    = VectorData::field_size;
+    own_data_                  = true;
+    value_.vector_value_.dim   = tmp.size();
+    value_.vector_value_.offset= 0;
+    value_.vector_value_.vector= buf;
 }
