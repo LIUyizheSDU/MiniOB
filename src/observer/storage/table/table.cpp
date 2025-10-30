@@ -526,6 +526,10 @@ RC Table::set_value_to_record(char *record_data, const Value &value, const Field
   } else if (field->type() == AttrType::VECTORS) {
     // 向量 TODO vector data manager
     const auto *tmp = reinterpret_cast<const VectorData *>(value.data());
+    if(tmp->dim != field->vec_dim()) {
+      LOG_WARN("vector dimension mismatch: field dim=%zu, value dim=%zu", field->vec_dim(), tmp->dim);
+      return RC::INVALID_ARGUMENT;
+    }
     LOG_INFO("vd=%p, vd->dim=%zu, vd->vector=%p", tmp, tmp->dim, tmp->vector);
     auto* vd = const_cast<VectorData*>(tmp);
     RC rc = dump_vector(vd);
