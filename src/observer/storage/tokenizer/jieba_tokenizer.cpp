@@ -11,7 +11,7 @@ See the Mulan PSL v2 for more details. */
 #include "storage/tokenizer/jieba_tokenizer.h"
 #include "common/utils/private_accessor.h"
 #include "unordered_set"
-#include "memtracer/mt_info.h"
+// #include "memtracer/mt_info.h"
 #include "common/sys/rc.h"
 IMPLEMENT_GET_PRIVATE_VAR(KeywordExtractor, cppjieba::KeywordExtractor, stopWords_, std::unordered_set<std::string>)
 

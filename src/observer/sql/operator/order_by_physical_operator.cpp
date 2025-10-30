@@ -169,7 +169,9 @@ RC OrderByPhysicalOperator::open(Trx *trx)
              }
              return false; // equal case
            });
-    
+    if(batch_num_ == 0) {
+      return RC::SUCCESS;
+    }
     rc = dump_batch_to_file(batch_num_);
     if (OB_FAIL(rc)) {
       LOG_WARN("failed to dump last batch %d to file", batch_num_);
@@ -222,6 +224,10 @@ RC OrderByPhysicalOperator::next()
   // If still within current batch
   if (current_emit_index_ < static_cast<int>(tuples_.size())) {
     return RC::SUCCESS;
+  }
+
+  if(batch_num_ == 0) {
+    return RC::RECORD_EOF;
   }
   
   // Current batch exhausted, try to load next batch

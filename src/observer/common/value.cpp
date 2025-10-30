@@ -92,7 +92,9 @@ Value &Value::operator=(const Value &other)
     case AttrType::CHARS: {
       set_string_from_other(other);
     } break;
-
+    case AttrType::VECTORS: {
+      this->set_vector(other.get_vector(), false);
+    }
     default: {
       this->value_ = other.value_;
     } break;
