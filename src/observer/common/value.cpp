@@ -464,6 +464,7 @@ void Value::set_vector(const char *json)
     if (*end != ',') break;
     v = std::strtof(end + 1, &end);
   }
+  tmp.push_back(v);  // 最后一个元素
   if (tmp.empty()) {
     set_null();
     return;

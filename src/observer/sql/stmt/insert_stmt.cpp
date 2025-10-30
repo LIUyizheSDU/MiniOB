@@ -16,6 +16,7 @@ See the Mulan PSL v2 for more details. */
 #include "common/log/log.h"
 #include "storage/db/db.h"
 #include "storage/table/table.h"
+#include "sql/expr/expression.h"
 
 InsertStmt::InsertStmt(Table *table, const Value *values, int value_amount)
     : table_(table), values_(values), value_amount_(value_amount)
@@ -24,9 +25,9 @@ InsertStmt::InsertStmt(Table *table, const Value *values, int value_amount)
 RC InsertStmt::create(Db *db, const InsertSqlNode &inserts, Stmt *&stmt)
 {
   const char *table_name = inserts.relation_name.c_str();
-  if (nullptr == db || nullptr == table_name || inserts.values.empty()) {
+  if (nullptr == db || nullptr == table_name || inserts.expressions.empty()) {
     LOG_WARN("invalid argument. db=%p, table_name=%p, value_num=%d",
-        db, table_name, static_cast<int>(inserts.values.size()));
+        db, table_name, static_cast<int>(inserts.expressions.size()));
     return RC::INVALID_ARGUMENT;
   }
 
@@ -36,6 +37,16 @@ RC InsertStmt::create(Db *db, const InsertSqlNode &inserts, Stmt *&stmt)
     LOG_WARN("no such table. db=%s, table_name=%s", db->name(), table_name);
     return RC::SCHEMA_TABLE_NOT_EXIST;
   }
+  InsertSqlNode& inserts_nonconst = const_cast<InsertSqlNode&>(inserts);
+  for(const auto& expr:inserts.expressions) {
+    Value value;
+    RC rc = expr->try_get_value(value);
+    if(rc!=RC::SUCCESS) {
+      LOG_WARN("failed to get insert value");
+      return rc;
+    }
+    inserts_nonconst.values.push_back(value);
+  }
 
   for(const Value& value:inserts.values) {
     if(value.length()>65535) {
@@ -44,7 +55,7 @@ RC InsertStmt::create(Db *db, const InsertSqlNode &inserts, Stmt *&stmt)
   }
 
   // check the fields number
-  const Value     *values     = inserts.values.data();
+  const Value *value_data = inserts.values.data();
   const int        value_num  = static_cast<int>(inserts.values.size());
   const TableMeta &table_meta = table->table_meta();
   const int        field_num  = table_meta.field_num() - table_meta.sys_field_num();
@@ -54,6 +65,6 @@ RC InsertStmt::create(Db *db, const InsertSqlNode &inserts, Stmt *&stmt)
   }
 
   // everything alright
-  stmt = new InsertStmt(table, values, value_num);
+  stmt = new InsertStmt(table, value_data, value_num);
   return RC::SUCCESS;
 }

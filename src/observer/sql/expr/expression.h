@@ -1105,6 +1105,7 @@ public:
     string str_value;
     str_value = value.to_string();
     value.set_string(str_value.c_str());
+    return RC::SUCCESS;
   }
 
 private:

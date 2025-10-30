@@ -23,6 +23,14 @@ RC ExpressionIterator::iterate_child_expr(Expression &expr, function<RC(unique_p
   RC rc = RC::SUCCESS;
 
   switch (expr.type()) {
+    case ExprType::Str2Vec: {
+      auto &str2vec_expr = static_cast<Str2VecExpr &>(expr);
+      rc = callback(str2vec_expr.child());
+    } break;
+    case ExprType::Vec2Str: {
+      auto &vec2str_expr = static_cast<Vec2StrExpr &>(expr);
+      rc = callback(vec2str_expr.child());
+    } break;
     case ExprType::MATCH: {
       
       auto &match_expr = static_cast<MatchExpr &>(expr);

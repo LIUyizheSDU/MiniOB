@@ -165,7 +165,12 @@ RC TableMeta::init(int32_t table_id, const char *name, const vector<FieldMeta> *
       return rc;
     }
 
-    field_offset += attr_info.length;
+    
+    if(attr_info.type == AttrType::VECTORS) {
+      field_offset += VectorData::field_size;
+    } else {
+      field_offset += attr_info.length;
+    }
   }
   /* 添加null位图字段*/
   rc = fields_[trx_field_num + attributes.size()].init(

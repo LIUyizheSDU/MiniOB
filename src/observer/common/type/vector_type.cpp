@@ -125,7 +125,7 @@ RC VectorType::to_string(const Value &val, string &result) const
     oss.str("");
     oss.clear();
     oss << tmp;
-    if (i + 1 < vd.dim) oss << ',';
+    if (i + 1 < vd.dim) oss << ", ";
   }
   oss << ']';
   result = oss.str();

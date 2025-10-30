@@ -155,6 +155,9 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         PARSER
         MATCH
         AGAINST
+        STRING_TO_VECTOR
+        VECTOR_TO_STRING
+        DISTANCE
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -641,16 +644,13 @@ attr_list:
     ;
 
 insert_stmt:        /*insert   语句的语法解析树*/
-    INSERT INTO ID VALUES LBRACE value value_list RBRACE 
+    INSERT INTO ID VALUES LBRACE expression_list RBRACE 
     {
       $$ = new ParsedSqlNode(SCF_INSERT);
       $$->insertion.relation_name = $3;
-      if ($7 != nullptr) {
-        $$->insertion.values.swap(*$7);
-        delete $7;
+      if ($6!=nullptr) {
+        $$->insertion.expressions.swap(*$6);
       }
-      $$->insertion.values.emplace_back(*$6);
-      reverse($$->insertion.values.begin(), $$->insertion.values.end());
       delete $6;
     }
     ;
@@ -955,6 +955,14 @@ expression:
       $$ = new MatchExpr(std::unique_ptr<Expression>($3),*$7);
       $$->set_name(token_name(sql_string, &@$));
       delete $7;
+    }
+    | STRING_TO_VECTOR LBRACE expression RBRACE {
+      $$ = new Str2VecExpr(std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
+    }
+    | VECTOR_TO_STRING LBRACE expression RBRACE {
+      $$ = new Vec2StrExpr(std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
     }
     | expression '+' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::ADD, $1, $3, sql_string, &@$);
