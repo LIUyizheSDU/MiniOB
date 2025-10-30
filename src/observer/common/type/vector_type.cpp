@@ -115,16 +115,11 @@ RC VectorType::to_string(const Value &val, string &result) const
   }
 
   std::ostringstream oss;
-  oss << std::fixed << std::setprecision(5);
+  oss << std::scientific              
+      << std::setprecision(5);       
   oss << '[';
   for (size_t i = 0; i < vd.dim; ++i) {
     oss << vd.vector[i];
-    std::string tmp = oss.str();
-    tmp.erase(tmp.find_last_not_of('0') + 1);
-    if (!tmp.empty() && tmp.back() == '.') tmp.pop_back();
-    oss.str("");
-    oss.clear();
-    oss << tmp;
     if (i + 1 < vd.dim) oss << ", ";
   }
   oss << ']';

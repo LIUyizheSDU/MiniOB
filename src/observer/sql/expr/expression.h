@@ -59,8 +59,8 @@ enum class ExprType
   ROUND,
   Str2Vec,
   Vec2Str,
-  DATE_FORMAT
-
+  DATE_FORMAT,
+  DISTANCE
 };
 
 /**
@@ -1117,3 +1117,45 @@ private:
   unique_ptr<Expression> child_;
 };
 
+class DistanceExpr : public Expression
+{
+public:
+  enum class Metric { EUCLIDEAN, COSINE, DOT };
+
+  // DistanceExpr(std::unique_ptr<Expression> left,
+  //              std::unique_ptr<Expression> right,
+  //              std::unique_ptr<Expression> metric)
+  //   : left_(std::move(left)), right_(std::move(right)), metric_(std::move(metric))
+  // {}
+  DistanceExpr(std::unique_ptr<Expression> left,
+                           std::unique_ptr<Expression> right,
+                           std::unique_ptr<Expression> metric)
+  : left_(std::move(left)), right_(std::move(right)), metric_(std::move(metric))
+{}
+  ExprType type() const override { return ExprType::DISTANCE; }
+
+  AttrType value_type() const override { return AttrType::FLOATS; }
+
+  std::unique_ptr<Expression> copy() const override;
+  // {
+  //   auto ptr = std::make_unique<DistanceExpr>(left_->copy(), right_->copy(), metric_->copy());
+  //   ptr->set_name(name());
+  //   return ptr;
+  // }
+
+  RC get_value(const Tuple &tuple, Value &value) const override;
+
+  RC try_get_value(Value &value) const override;
+
+  std::unique_ptr<Expression> &left()  { return left_;  }
+  std::unique_ptr<Expression> &right() { return right_; }
+  std::unique_ptr<Expression> &metric() { return metric_; }
+
+private:
+  std::unique_ptr<Expression> left_;
+  std::unique_ptr<Expression> right_;
+  std::unique_ptr<Expression> metric_;   // 常量字符串 'COSINE'|'EUCLIDEAN'|'DOT'
+
+  /* 计算距离 */
+  static float compute(const float *a, const float *b, size_t dim, Metric m);
+};

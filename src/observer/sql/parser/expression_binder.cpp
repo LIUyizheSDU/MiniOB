@@ -45,6 +45,59 @@ static void wildcard_fields(Table *table, vector<unique_ptr<Expression>> &expres
   }
 }
 
+RC ExpressionBinder::bind_distance_expression(
+    std::unique_ptr<Expression> &expr,
+    std::vector<std::unique_ptr<Expression>> &bound_expressions,
+    Db *db)
+{
+  if (nullptr == expr) {
+    return RC::SUCCESS;
+  }
+
+  auto *distance_expr = static_cast<DistanceExpr *>(expr.get());
+
+  /* 绑定左操作数（向量） */
+  std::vector<std::unique_ptr<Expression>> child_bounds;
+  RC rc = bind_expression(distance_expr->left(), child_bounds, db);
+  if (rc != RC::SUCCESS) return rc;
+  if (child_bounds.size() != 1) {
+    LOG_WARN("distance left child number != 1");
+    return RC::INVALID_ARGUMENT;
+  }
+  if (child_bounds[0].get() != distance_expr->left().get()) {
+    distance_expr->left().reset(child_bounds[0].release());
+  }
+  child_bounds.clear();
+
+  /* 绑定右操作数（向量） */
+  rc = bind_expression(distance_expr->right(), child_bounds, db);
+  if (rc != RC::SUCCESS) return rc;
+  if (child_bounds.size() != 1) {
+    LOG_WARN("distance right child number != 1");
+    return RC::INVALID_ARGUMENT;
+  }
+  if (child_bounds[0].get() != distance_expr->right().get()) {
+    distance_expr->right().reset(child_bounds[0].release());
+  }
+  child_bounds.clear();
+
+  /* 绑定度量字符串 */
+  rc = bind_expression(distance_expr->metric(), child_bounds, db);
+  if (rc != RC::SUCCESS) return rc;
+  if (child_bounds.size() != 1) {
+    LOG_WARN("distance metric child number != 1");
+    return RC::INVALID_ARGUMENT;
+  }
+  if (child_bounds[0].get() != distance_expr->metric().get()) {
+    distance_expr->metric().reset(child_bounds[0].release());
+  }
+
+  /* 自身加入结果列表 */
+  bound_expressions.emplace_back(std::move(expr));
+  return RC::SUCCESS;
+}
+
+
 RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db)
 {
   if (nullptr == expr) {
@@ -125,6 +178,9 @@ RC ExpressionBinder::bind_expression(unique_ptr<Expression> &expr, vector<unique
     } break;
     case ExprType::Vec2Str: {
       return bind_v2s_expression(expr, bound_expressions,db);
+    } break;
+    case ExprType::DISTANCE: {
+      return bind_distance_expression(expr, bound_expressions, db);
     } break;
     default: {
       LOG_WARN("unknown expression type: %d", static_cast<int>(expr->type()));

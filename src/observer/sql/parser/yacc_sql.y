@@ -1012,6 +1012,13 @@ expression:
       $$ = new Vec2StrExpr(std::unique_ptr<Expression>($3));
       $$->set_name(token_name(sql_string, &@$));
     }
+    | DISTANCE LBRACE expression COMMA expression COMMA expression RBRACE {
+      $$ = new DistanceExpr(
+            std::unique_ptr<Expression>($3),
+            std::unique_ptr<Expression>($5),
+            std::unique_ptr<Expression>($7));
+      $$->set_name(token_name(sql_string, &@$));
+    }
     | expression '+' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::ADD, $1, $3, sql_string, &@$);
     }

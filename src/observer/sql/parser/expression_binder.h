@@ -86,6 +86,9 @@ private:
   RC bind_alias_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_s2v_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_v2s_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_distance_expression(std::unique_ptr<Expression> &expr,
+                               std::vector<std::unique_ptr<Expression>> &bound_expressions,
+                               Db *db);
 private:
   BinderContext &context_;
 };
