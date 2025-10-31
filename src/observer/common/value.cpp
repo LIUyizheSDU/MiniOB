@@ -94,6 +94,7 @@ Value &Value::operator=(const Value &other)
     } break;
     case AttrType::VECTORS: {
       this->set_vector(other.get_vector(), false);
+      this->own_data_ = true;
     }
     default: {
       this->value_ = other.value_;
