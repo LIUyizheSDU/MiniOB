@@ -1,12 +1,271 @@
 {
   "data": {
-    "edges": [],
+    "edges": [
+      {
+        "animated": false,
+        "data": {
+          "sourceHandle": {
+            "dataType": "Directory",
+            "id": "Directory-rFUCi",
+            "name": "dataframe",
+            "output_types": [
+              "DataFrame"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "data_inputs",
+            "id": "SplitText-auZCJ",
+            "inputTypes": [
+              "Data",
+              "DataFrame",
+              "Message"
+            ],
+            "type": "other"
+          }
+        },
+        "id": "xy-edge__Directory-rFUCi{œdataTypeœ:œDirectoryœ,œidœ:œDirectory-rFUCiœ,œnameœ:œdataframeœ,œoutput_typesœ:[œDataFrameœ]}-SplitText-auZCJ{œfieldNameœ:œdata_inputsœ,œidœ:œSplitText-auZCJœ,œinputTypesœ:[œDataœ,œDataFrameœ,œMessageœ],œtypeœ:œotherœ}",
+        "selected": false,
+        "source": "Directory-rFUCi",
+        "sourceHandle": "{œdataTypeœ:œDirectoryœ,œidœ:œDirectory-rFUCiœ,œnameœ:œdataframeœ,œoutput_typesœ:[œDataFrameœ]}",
+        "target": "SplitText-auZCJ",
+        "targetHandle": "{œfieldNameœ:œdata_inputsœ,œidœ:œSplitText-auZCJœ,œinputTypesœ:[œDataœ,œDataFrameœ,œMessageœ],œtypeœ:œotherœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "SplitText",
+            "id": "SplitText-auZCJ",
+            "name": "dataframe",
+            "output_types": [
+              "DataFrame"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "ingest_data",
+            "id": "MiniOB-FAVhm",
+            "inputTypes": [
+              "Data",
+              "DataFrame"
+            ],
+            "type": "other"
+          }
+        },
+        "id": "xy-edge__SplitText-auZCJ{œdataTypeœ:œSplitTextœ,œidœ:œSplitText-auZCJœ,œnameœ:œdataframeœ,œoutput_typesœ:[œDataFrameœ]}-MiniOB-FAVhm{œfieldNameœ:œingest_dataœ,œidœ:œMiniOB-FAVhmœ,œinputTypesœ:[œDataœ,œDataFrameœ],œtypeœ:œotherœ}",
+        "source": "SplitText-auZCJ",
+        "sourceHandle": "{œdataTypeœ:œSplitTextœ,œidœ:œSplitText-auZCJœ,œnameœ:œdataframeœ,œoutput_typesœ:[œDataFrameœ]}",
+        "target": "MiniOB-FAVhm",
+        "targetHandle": "{œfieldNameœ:œingest_dataœ,œidœ:œMiniOB-FAVhmœ,œinputTypesœ:[œDataœ,œDataFrameœ],œtypeœ:œotherœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "OllamaEmbeddings",
+            "id": "OllamaEmbeddings-3zmYL",
+            "name": "embeddings",
+            "output_types": [
+              "Embeddings"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "embedding_model",
+            "id": "MiniOB-FAVhm",
+            "inputTypes": [
+              "Embeddings"
+            ],
+            "type": "other"
+          }
+        },
+        "id": "xy-edge__OllamaEmbeddings-3zmYL{œdataTypeœ:œOllamaEmbeddingsœ,œidœ:œOllamaEmbeddings-3zmYLœ,œnameœ:œembeddingsœ,œoutput_typesœ:[œEmbeddingsœ]}-MiniOB-FAVhm{œfieldNameœ:œembedding_modelœ,œidœ:œMiniOB-FAVhmœ,œinputTypesœ:[œEmbeddingsœ],œtypeœ:œotherœ}",
+        "source": "OllamaEmbeddings-3zmYL",
+        "sourceHandle": "{œdataTypeœ:œOllamaEmbeddingsœ,œidœ:œOllamaEmbeddings-3zmYLœ,œnameœ:œembeddingsœ,œoutput_typesœ:[œEmbeddingsœ]}",
+        "target": "MiniOB-FAVhm",
+        "targetHandle": "{œfieldNameœ:œembedding_modelœ,œidœ:œMiniOB-FAVhmœ,œinputTypesœ:[œEmbeddingsœ],œtypeœ:œotherœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "ChatInput",
+            "id": "ChatInput-ZZyMt",
+            "name": "message",
+            "output_types": [
+              "Message"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "search_query",
+            "id": "MiniOB-FAVhm",
+            "inputTypes": [
+              "Message"
+            ],
+            "type": "query"
+          }
+        },
+        "id": "xy-edge__ChatInput-ZZyMt{œdataTypeœ:œChatInputœ,œidœ:œChatInput-ZZyMtœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-MiniOB-FAVhm{œfieldNameœ:œsearch_queryœ,œidœ:œMiniOB-FAVhmœ,œinputTypesœ:[œMessageœ],œtypeœ:œqueryœ}",
+        "source": "ChatInput-ZZyMt",
+        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-ZZyMtœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "MiniOB-FAVhm",
+        "targetHandle": "{œfieldNameœ:œsearch_queryœ,œidœ:œMiniOB-FAVhmœ,œinputTypesœ:[œMessageœ],œtypeœ:œqueryœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "MiniOB",
+            "id": "MiniOB-FAVhm",
+            "name": "dataframe",
+            "output_types": [
+              "DataFrame"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "parser-BiHS8",
+            "inputTypes": [
+              "DataFrame",
+              "Data"
+            ],
+            "type": "other"
+          }
+        },
+        "id": "xy-edge__MiniOB-FAVhm{œdataTypeœ:œMiniOBœ,œidœ:œMiniOB-FAVhmœ,œnameœ:œdataframeœ,œoutput_typesœ:[œDataFrameœ]}-parser-BiHS8{œfieldNameœ:œinput_dataœ,œidœ:œparser-BiHS8œ,œinputTypesœ:[œDataFrameœ,œDataœ],œtypeœ:œotherœ}",
+        "source": "MiniOB-FAVhm",
+        "sourceHandle": "{œdataTypeœ:œMiniOBœ,œidœ:œMiniOB-FAVhmœ,œnameœ:œdataframeœ,œoutput_typesœ:[œDataFrameœ]}",
+        "target": "parser-BiHS8",
+        "targetHandle": "{œfieldNameœ:œinput_dataœ,œidœ:œparser-BiHS8œ,œinputTypesœ:[œDataFrameœ,œDataœ],œtypeœ:œotherœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "parser",
+            "id": "parser-BiHS8",
+            "name": "parsed_text",
+            "output_types": [
+              "Message"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "context",
+            "id": "Prompt-Svd7t",
+            "inputTypes": [
+              "Message"
+            ],
+            "type": "str"
+          }
+        },
+        "id": "xy-edge__parser-BiHS8{œdataTypeœ:œparserœ,œidœ:œparser-BiHS8œ,œnameœ:œparsed_textœ,œoutput_typesœ:[œMessageœ]}-Prompt-Svd7t{œfieldNameœ:œcontextœ,œidœ:œPrompt-Svd7tœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "source": "parser-BiHS8",
+        "sourceHandle": "{œdataTypeœ:œparserœ,œidœ:œparser-BiHS8œ,œnameœ:œparsed_textœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "Prompt-Svd7t",
+        "targetHandle": "{œfieldNameœ:œcontextœ,œidœ:œPrompt-Svd7tœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "ChatInput",
+            "id": "ChatInput-ZZyMt",
+            "name": "message",
+            "output_types": [
+              "Message"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "question",
+            "id": "Prompt-Svd7t",
+            "inputTypes": [
+              "Message"
+            ],
+            "type": "str"
+          }
+        },
+        "id": "xy-edge__ChatInput-ZZyMt{œdataTypeœ:œChatInputœ,œidœ:œChatInput-ZZyMtœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-Prompt-Svd7t{œfieldNameœ:œquestionœ,œidœ:œPrompt-Svd7tœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "source": "ChatInput-ZZyMt",
+        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-ZZyMtœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "Prompt-Svd7t",
+        "targetHandle": "{œfieldNameœ:œquestionœ,œidœ:œPrompt-Svd7tœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "Prompt",
+            "id": "Prompt-Svd7t",
+            "name": "prompt",
+            "output_types": [
+              "Message"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_value",
+            "id": "ChatQwenModel-Xebdx",
+            "inputTypes": [
+              "Message"
+            ],
+            "type": "str"
+          }
+        },
+        "id": "xy-edge__Prompt-Svd7t{œdataTypeœ:œPromptœ,œidœ:œPrompt-Svd7tœ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}-ChatQwenModel-Xebdx{œfieldNameœ:œinput_valueœ,œidœ:œChatQwenModel-Xebdxœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "source": "Prompt-Svd7t",
+        "sourceHandle": "{œdataTypeœ:œPromptœ,œidœ:œPrompt-Svd7tœ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "ChatQwenModel-Xebdx",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œChatQwenModel-Xebdxœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "ChatQwenModel",
+            "id": "ChatQwenModel-Xebdx",
+            "name": "text_output",
+            "output_types": [
+              "Message"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_value",
+            "id": "ChatOutput-hnvjQ",
+            "inputTypes": [
+              "Data",
+              "DataFrame",
+              "Message"
+            ],
+            "type": "str"
+          }
+        },
+        "id": "xy-edge__ChatQwenModel-Xebdx{œdataTypeœ:œChatQwenModelœ,œidœ:œChatQwenModel-Xebdxœ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}-ChatOutput-hnvjQ{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-hnvjQœ,œinputTypesœ:[œDataœ,œDataFrameœ,œMessageœ],œtypeœ:œstrœ}",
+        "source": "ChatQwenModel-Xebdx",
+        "sourceHandle": "{œdataTypeœ:œChatQwenModelœ,œidœ:œChatQwenModel-Xebdxœ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "ChatOutput-hnvjQ",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-hnvjQœ,œinputTypesœ:[œDataœ,œDataFrameœ,œMessageœ],œtypeœ:œstrœ}"
+      },
+      {
+        "data": {
+          "sourceHandle": {
+            "dataType": "ChatOutput",
+            "id": "ChatOutput-hnvjQ",
+            "name": "message",
+            "output_types": [
+              "Message"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_value",
+            "id": "TestOutput-4PFtk",
+            "inputTypes": [
+              "Message"
+            ],
+            "type": "str"
+          }
+        },
+        "id": "xy-edge__ChatOutput-hnvjQ{œdataTypeœ:œChatOutputœ,œidœ:œChatOutput-hnvjQœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}-TestOutput-4PFtk{œfieldNameœ:œinput_valueœ,œidœ:œTestOutput-4PFtkœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "source": "ChatOutput-hnvjQ",
+        "sourceHandle": "{œdataTypeœ:œChatOutputœ,œidœ:œChatOutput-hnvjQœ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "target": "TestOutput-4PFtk",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œTestOutput-4PFtkœ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}"
+      }
+    ],
     "nodes": [
       {
         "data": {
           "description": "Create a prompt template with dynamic variables.",
           "display_name": "Prompt",
-          "id": "Prompt-cjybM",
+          "id": "Prompt-Svd7t",
           "node": {
             "base_classes": [
               "Message"
@@ -167,7 +426,7 @@
         },
         "dragging": false,
         "height": 433,
-        "id": "Prompt-cjybM",
+        "id": "Prompt-Svd7t",
         "measured": {
           "height": 433,
           "width": 320
@@ -180,7 +439,7 @@
           "x": 1977.9097981422992,
           "y": 640.5656416923846
         },
-        "selected": false,
+        "selected": true,
         "type": "genericNode",
         "width": 320
       },
@@ -188,7 +447,7 @@
         "data": {
           "description": "Display a chat message in the Playground.",
           "display_name": "Chat Output",
-          "id": "ChatOutput-k7ET8",
+          "id": "ChatOutput-hnvjQ",
           "node": {
             "base_classes": [
               "Message"
@@ -474,7 +733,7 @@
         },
         "dragging": false,
         "height": 234,
-        "id": "ChatOutput-k7ET8",
+        "id": "ChatOutput-hnvjQ",
         "measured": {
           "height": 234,
           "width": 320
@@ -493,7 +752,7 @@
       },
       {
         "data": {
-          "id": "parser-tiD4c",
+          "id": "parser-BiHS8",
           "node": {
             "base_classes": [
               "Message"
@@ -656,9 +915,9 @@
           "type": "parser"
         },
         "dragging": false,
-        "id": "parser-tiD4c",
+        "id": "parser-BiHS8",
         "measured": {
-          "height": 361,
+          "height": 359,
           "width": 320
         },
         "position": {
@@ -670,7 +929,7 @@
       },
       {
         "data": {
-          "id": "MiniOB-lrJi1",
+          "id": "MiniOB-FAVhm",
           "node": {
             "base_classes": [
               "Data",
@@ -977,9 +1236,9 @@
           "type": "MiniOB"
         },
         "dragging": false,
-        "id": "MiniOB-lrJi1",
+        "id": "MiniOB-FAVhm",
         "measured": {
-          "height": 337,
+          "height": 335,
           "width": 320
         },
         "position": {
@@ -991,7 +1250,7 @@
       },
       {
         "data": {
-          "id": "TestOutput-gbo7V",
+          "id": "TestOutput-4PFtk",
           "node": {
             "base_classes": [
               "Data"
@@ -1082,9 +1341,9 @@
           "type": "TestOutput"
         },
         "dragging": false,
-        "id": "TestOutput-gbo7V",
+        "id": "TestOutput-4PFtk",
         "measured": {
-          "height": 204,
+          "height": 203,
           "width": 320
         },
         "position": {
@@ -1096,7 +1355,7 @@
       },
       {
         "data": {
-          "id": "ChatInput-VGZSq",
+          "id": "ChatInput-ZZyMt",
           "node": {
             "base_classes": [
               "Message"
@@ -1397,9 +1656,9 @@
           "type": "ChatInput"
         },
         "dragging": false,
-        "id": "ChatInput-VGZSq",
+        "id": "ChatInput-ZZyMt",
         "measured": {
-          "height": 204,
+          "height": 203,
           "width": 320
         },
         "position": {
@@ -1411,7 +1670,7 @@
       },
       {
         "data": {
-          "id": "OllamaEmbeddings-vt2mP",
+          "id": "OllamaEmbeddings-3zmYL",
           "node": {
             "base_classes": [
               "Embeddings"
@@ -1538,7 +1797,7 @@
           "type": "OllamaEmbeddings"
         },
         "dragging": false,
-        "id": "OllamaEmbeddings-vt2mP",
+        "id": "OllamaEmbeddings-3zmYL",
         "measured": {
           "height": 286,
           "width": 320
@@ -1552,7 +1811,7 @@
       },
       {
         "data": {
-          "id": "ChatQwenModel-5mSki",
+          "id": "ChatQwenModel-Xebdx",
           "node": {
             "base_classes": [
               "LanguageModel",
@@ -1582,6 +1841,7 @@
             ],
             "frozen": false,
             "icon": "Qwen",
+            "last_updated": "2025-11-01T06:51:13.600Z",
             "legacy": false,
             "metadata": {
               "code_hash": "112daed5634e",
@@ -1948,21 +2208,21 @@
           "type": "ChatQwenModel"
         },
         "dragging": false,
-        "id": "ChatQwenModel-5mSki",
+        "id": "ChatQwenModel-Xebdx",
         "measured": {
-          "height": 427,
+          "height": 426,
           "width": 320
         },
         "position": {
           "x": 2433.41171731269,
           "y": 863.9154671314868
         },
-        "selected": true,
+        "selected": false,
         "type": "genericNode"
       },
       {
         "data": {
-          "id": "Directory-RSP7d",
+          "id": "Directory-rFUCi",
           "node": {
             "base_classes": [
               "DataFrame"
@@ -2212,9 +2472,9 @@
           "type": "Directory"
         },
         "dragging": false,
-        "id": "Directory-RSP7d",
+        "id": "Directory-rFUCi",
         "measured": {
-          "height": 369,
+          "height": 368,
           "width": 320
         },
         "position": {
@@ -2226,7 +2486,7 @@
       },
       {
         "data": {
-          "id": "SplitText-Tu2iV",
+          "id": "SplitText-auZCJ",
           "node": {
             "base_classes": [
               "DataFrame"
@@ -2237,7 +2497,7 @@
             "description": "Split text into chunks based on specified criteria.",
             "display_name": "Split Text",
             "documentation": "https://docs.langflow.org/components-processing#split-text",
-            "edited": false,
+            "edited": true,
             "field_order": [
               "data_inputs",
               "chunk_overlap",
@@ -2249,11 +2509,7 @@
             "frozen": false,
             "icon": "scissors-line-dashed",
             "legacy": false,
-            "lf_version": "1.5.0.post1",
-            "metadata": {
-              "code_hash": "dbf2e9d2319d",
-              "module": "langflow.components.processing.split_text.SplitTextComponent"
-            },
+            "metadata": {},
             "minimized": false,
             "output_types": [],
             "outputs": [
@@ -2262,8 +2518,11 @@
                 "cache": true,
                 "display_name": "Chunks",
                 "group_outputs": false,
+                "hidden": null,
                 "method": "split_text",
                 "name": "dataframe",
+                "options": null,
+                "required_inputs": null,
                 "selected": "DataFrame",
                 "tool_mode": true,
                 "types": [
@@ -2327,7 +2586,7 @@
                 "show": true,
                 "title_case": false,
                 "type": "code",
-                "value": "from langchain_text_splitters import CharacterTextSplitter\n\nfrom langflow.custom.custom_component.component import Component\nfrom langflow.io import DropdownInput, HandleInput, IntInput, MessageTextInput, Output\nfrom langflow.schema.data import Data\nfrom langflow.schema.dataframe import DataFrame\nfrom langflow.schema.message import Message\nfrom langflow.utils.util import unescape_string\n\n\nclass SplitTextComponent(Component):\n    display_name: str = \"Split Text\"\n    description: str = \"Split text into chunks based on specified criteria.\"\n    documentation: str = \"https://docs.langflow.org/components-processing#split-text\"\n    icon = \"scissors-line-dashed\"\n    name = \"SplitText\"\n\n    inputs = [\n        HandleInput(\n            name=\"data_inputs\",\n            display_name=\"Input\",\n            info=\"The data with texts to split in chunks.\",\n            input_types=[\"Data\", \"DataFrame\", \"Message\"],\n            required=True,\n        ),\n        IntInput(\n            name=\"chunk_overlap\",\n            display_name=\"Chunk Overlap\",\n            info=\"Number of characters to overlap between chunks.\",\n            value=200,\n        ),\n        IntInput(\n            name=\"chunk_size\",\n            display_name=\"Chunk Size\",\n            info=(\n                \"The maximum length of each chunk. Text is first split by separator, \"\n                \"then chunks are merged up to this size. \"\n                \"Individual splits larger than this won't be further divided.\"\n            ),\n            value=1000,\n        ),\n        MessageTextInput(\n            name=\"separator\",\n            display_name=\"Separator\",\n            info=(\n                \"The character to split on. Use \\\\n for newline. \"\n                \"Examples: \\\\n\\\\n for paragraphs, \\\\n for lines, . for sentences\"\n            ),\n            value=\"\\n\",\n        ),\n        MessageTextInput(\n            name=\"text_key\",\n            display_name=\"Text Key\",\n            info=\"The key to use for the text column.\",\n            value=\"text\",\n            advanced=True,\n        ),\n        DropdownInput(\n            name=\"keep_separator\",\n            display_name=\"Keep Separator\",\n            info=\"Whether to keep the separator in the output chunks and where to place it.\",\n            options=[\"False\", \"True\", \"Start\", \"End\"],\n            value=\"False\",\n            advanced=True,\n        ),\n    ]\n\n    outputs = [\n        Output(display_name=\"Chunks\", name=\"dataframe\", method=\"split_text\"),\n    ]\n\n    def _docs_to_data(self, docs) -> list[Data]:\n        return [Data(text=doc.page_content, data=doc.metadata) for doc in docs]\n\n    def _fix_separator(self, separator: str) -> str:\n        \"\"\"Fix common separator issues and convert to proper format.\"\"\"\n        if separator == \"/n\":\n            return \"\\n\"\n        if separator == \"/t\":\n            return \"\\t\"\n        return separator\n\n    def split_text_base(self):\n        separator = self._fix_separator(self.separator)\n        separator = unescape_string(separator)\n\n        if isinstance(self.data_inputs, DataFrame):\n            if not len(self.data_inputs):\n                msg = \"DataFrame is empty\"\n                raise TypeError(msg)\n\n            self.data_inputs.text_key = self.text_key\n            try:\n                documents = self.data_inputs.to_lc_documents()\n            except Exception as e:\n                msg = f\"Error converting DataFrame to documents: {e}\"\n                raise TypeError(msg) from e\n        elif isinstance(self.data_inputs, Message):\n            self.data_inputs = [self.data_inputs.to_data()]\n            return self.split_text_base()\n        else:\n            if not self.data_inputs:\n                msg = \"No data inputs provided\"\n                raise TypeError(msg)\n\n            documents = []\n            if isinstance(self.data_inputs, Data):\n                self.data_inputs.text_key = self.text_key\n                documents = [self.data_inputs.to_lc_document()]\n            else:\n                try:\n                    documents = [input_.to_lc_document() for input_ in self.data_inputs if isinstance(input_, Data)]\n                    if not documents:\n                        msg = f\"No valid Data inputs found in {type(self.data_inputs)}\"\n                        raise TypeError(msg)\n                except AttributeError as e:\n                    msg = f\"Invalid input type in collection: {e}\"\n                    raise TypeError(msg) from e\n        try:\n            # Convert string 'False'/'True' to boolean\n            keep_sep = self.keep_separator\n            if isinstance(keep_sep, str):\n                if keep_sep.lower() == \"false\":\n                    keep_sep = False\n                elif keep_sep.lower() == \"true\":\n                    keep_sep = True\n                # 'start' and 'end' are kept as strings\n\n            splitter = CharacterTextSplitter(\n                chunk_overlap=self.chunk_overlap,\n                chunk_size=self.chunk_size,\n                separator=separator,\n                keep_separator=keep_sep,\n            )\n            return splitter.split_documents(documents)\n        except Exception as e:\n            msg = f\"Error splitting text: {e}\"\n            raise TypeError(msg) from e\n\n    def split_text(self) -> DataFrame:\n        return DataFrame(self._docs_to_data(self.split_text_base()))\n"
+                "value": "from langchain_text_splitters import CharacterTextSplitter\n\nfrom langflow.custom.custom_component.component import Component\nfrom langflow.io import DropdownInput, HandleInput, IntInput, MessageTextInput, Output\nfrom langflow.schema.data import Data\nfrom langflow.schema.dataframe import DataFrame\nfrom langflow.schema.message import Message\nfrom langflow.utils.util import unescape_string\n\n\nclass SplitTextComponent(Component):\n    display_name: str = \"Split Text\"\n    description: str = \"Split text into chunks based on specified criteria.\"\n    documentation: str = \"https://docs.langflow.org/components-processing#split-text\"\n    icon = \"scissors-line-dashed\"\n    name = \"SplitText\"\n\n    inputs = [\n        HandleInput(\n            name=\"data_inputs\",\n            display_name=\"Input\",\n            info=\"The data with texts to split in chunks.\",\n            input_types=[\"Data\", \"DataFrame\", \"Message\"],\n            required=True,\n        ),\n        IntInput(\n            name=\"chunk_overlap\",\n            display_name=\"Chunk Overlap\",\n            info=\"Number of characters to overlap between chunks.\",\n            value=200,\n        ),\n        IntInput(\n            name=\"chunk_size\",\n            display_name=\"Chunk Size\",\n            info=(\n                \"The maximum length of each chunk. Text is first split by separator, \"\n                \"then chunks are merged up to this size. \"\n                \"Individual splits larger than this won't be further divided.\"\n            ),\n            value=1000,\n        ),\n        MessageTextInput(\n            name=\"separator\",\n            display_name=\"Separator\",\n            info=(\n                \"The character to split on. Use \\\\n for newline. \"\n                \"Examples: \\\\n\\\\n for paragraphs, \\\\n for lines, . for sentences\"\n            ),\n            value=\"\\n#\",\n        ),\n        MessageTextInput(\n            name=\"text_key\",\n            display_name=\"Text Key\",\n            info=\"The key to use for the text column.\",\n            value=\"text\",\n            advanced=True,\n        ),\n        DropdownInput(\n            name=\"keep_separator\",\n            display_name=\"Keep Separator\",\n            info=\"Whether to keep the separator in the output chunks and where to place it.\",\n            options=[\"False\", \"True\", \"Start\", \"End\"],\n            value=\"False\",\n            advanced=True,\n        ),\n    ]\n\n    outputs = [\n        Output(display_name=\"Chunks\", name=\"dataframe\", method=\"split_text\"),\n    ]\n\n    def _docs_to_data(self, docs) -> list[Data]:\n        return [Data(text=doc.page_content, data=doc.metadata) for doc in docs]\n\n    def _fix_separator(self, separator: str) -> str:\n        \"\"\"Fix common separator issues and convert to proper format.\"\"\"\n        if separator == \"/n\":\n            return \"\\n\"\n        if separator == \"/t\":\n            return \"\\t\"\n        return separator\n\n    def split_text_base(self):\n        separator = self._fix_separator(self.separator)\n        separator = unescape_string(separator)\n\n        if isinstance(self.data_inputs, DataFrame):\n            if not len(self.data_inputs):\n                msg = \"DataFrame is empty\"\n                raise TypeError(msg)\n\n            self.data_inputs.text_key = self.text_key\n            try:\n                documents = self.data_inputs.to_lc_documents()\n            except Exception as e:\n                msg = f\"Error converting DataFrame to documents: {e}\"\n                raise TypeError(msg) from e\n        elif isinstance(self.data_inputs, Message):\n            self.data_inputs = [self.data_inputs.to_data()]\n            return self.split_text_base()\n        else:\n            if not self.data_inputs:\n                msg = \"No data inputs provided\"\n                raise TypeError(msg)\n\n            documents = []\n            if isinstance(self.data_inputs, Data):\n                self.data_inputs.text_key = self.text_key\n                documents = [self.data_inputs.to_lc_document()]\n            else:\n                try:\n                    documents = [input_.to_lc_document() for input_ in self.data_inputs if isinstance(input_, Data)]\n                    if not documents:\n                        msg = f\"No valid Data inputs found in {type(self.data_inputs)}\"\n                        raise TypeError(msg)\n                except AttributeError as e:\n                    msg = f\"Invalid input type in collection: {e}\"\n                    raise TypeError(msg) from e\n        try:\n            # Convert string 'False'/'True' to boolean\n            keep_sep = self.keep_separator\n            if isinstance(keep_sep, str):\n                if keep_sep.lower() == \"false\":\n                    keep_sep = False\n                elif keep_sep.lower() == \"true\":\n                    keep_sep = True\n                # 'start' and 'end' are kept as strings\n\n            splitter = CharacterTextSplitter(\n                chunk_overlap=self.chunk_overlap,\n                chunk_size=self.chunk_size,\n                separator=separator,\n                keep_separator=keep_sep,\n            )\n            return splitter.split_documents(documents)\n        except Exception as e:\n            msg = f\"Error splitting text: {e}\"\n            raise TypeError(msg) from e\n\n    def split_text(self) -> DataFrame:\n        return DataFrame(self._docs_to_data(self.split_text_base()))\n"
               },
               "data_inputs": {
                 "_input_type": "HandleInput",
@@ -2358,6 +2617,7 @@
                 "dialog_inputs": {},
                 "display_name": "Keep Separator",
                 "dynamic": false,
+                "external_options": {},
                 "info": "Whether to keep the separator in the output chunks and where to place it.",
                 "name": "keep_separator",
                 "options": [
@@ -2430,31 +2690,31 @@
           "type": "SplitText"
         },
         "dragging": false,
-        "id": "SplitText-Tu2iV",
+        "id": "SplitText-auZCJ",
         "measured": {
-          "height": 422,
+          "height": 412,
           "width": 320
         },
         "position": {
-          "x": 414.1683533302803,
-          "y": 377.6463955133731
+          "x": 428.77552583605257,
+          "y": 271.5009419714275
         },
         "selected": false,
         "type": "genericNode"
       }
     ],
     "viewport": {
-      "x": 55.17429725002319,
-      "y": 168.67540734013892,
-      "zoom": 0.3691473697116838
+      "x": -2242.9777637623647,
+      "y": -624.5658389707405,
+      "zoom": 1.0268927812054278
     }
   },
   "description": "Load your data for chat context with Retrieval Augmented Generation.",
   "endpoint_name": null,
-  "id": "ded6cbe9-664b-4b42-a056-51b0b7367712",
+  "id": "13abf96b-405d-48af-aae5-198df84ae607",
   "is_component": false,
-  "last_tested_version": "1.6.0",
-  "name": "model (345)",
+  "last_tested_version": "1.6.5",
+  "name": "origin (1)",
   "tags": [
     "openai",
     "astradb",
