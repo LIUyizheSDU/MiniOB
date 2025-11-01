@@ -1869,7 +1869,7 @@
             ],
             "frozen": false,
             "icon": "Qwen",
-            "last_updated": "2025-11-01T08:15:21.050Z",
+            "last_updated": "2025-11-01T08:27:31.171Z",
             "legacy": false,
             "metadata": {
               "code_hash": "112daed5634e",
@@ -2143,7 +2143,7 @@
                 "trace_as_input": true,
                 "trace_as_metadata": true,
                 "type": "str",
-                "value": "你是一个文档助手，对于给出的问题作出回答，答案中尽量包含问题关键词和答案信息。"
+                "value": "你是一个文档助手，根据给出的context对给出的问题作出回答，尽量引用context的原文。"
               },
               "temperature": {
                 "_input_type": "SliderInput",
@@ -2732,9 +2732,9 @@
       }
     ],
     "viewport": {
-      "x": 71.34648563740507,
-      "y": 147.81200933226495,
-      "zoom": 0.4753870194752152
+      "x": -1633.8088623262997,
+      "y": -714.9353961739082,
+      "zoom": 1.1979002546952149
     }
   },
   "description": "Load your data for chat context with Retrieval Augmented Generation.",
@@ -2742,7 +2742,7 @@
   "id": "a8849a2e-d9da-42f9-b6aa-63bc9846bc4a",
   "is_component": false,
   "last_tested_version": "1.6.5",
-  "name": "fix",
+  "name": "fix_sys_prompt",
   "tags": [
     "openai",
     "astradb",
