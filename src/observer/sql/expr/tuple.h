@@ -521,7 +521,7 @@ public:
     NullMap nullmap;
     for (int i = 0; i < size; i++) {
       if ((*specs_)[i].equals(spec)) {
-        cell = (*cells_)[i];
+        cell = Value((*cells_)[i]);
         pos=i;
        // return RC::SUCCESS;
       }

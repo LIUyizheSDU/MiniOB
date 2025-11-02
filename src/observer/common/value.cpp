@@ -76,6 +76,7 @@ Value::Value(Value &&other)
   this->own_data_  = other.own_data_;
   this->value_     = other.value_;
   other.own_data_  = false;
+  other.value_.vector_value_.vector = nullptr;
   other.length_    = 0;
 }
 
@@ -114,6 +115,7 @@ Value &Value::operator=(Value &&other)
   this->own_data_  = other.own_data_;
   this->value_     = other.value_;
   other.own_data_  = false;
+  other.value_.vector_value_.vector = nullptr;
   other.length_    = 0;
   return *this;
 }
@@ -438,11 +440,12 @@ void Value::set_vector(const VectorData &vec, bool own)
   reset();                       // 先把自己清掉，防止旧内存泄漏
   attr_type_               = AttrType::VECTORS;
   length_                  = VectorData::field_size;
-  own_data_                = own;
+  own_data_                = true;
   value_.vector_value_.dim   = vec.dim;
   value_.vector_value_.offset= vec.offset;
   if(own) {
     value_.vector_value_.vector= vec.vector;
+    const_cast<VectorData&>(vec).vector = nullptr; // 转移所有权
   } else if (vec.vector != nullptr && vec.dim > 0) {
     value_.vector_value_.vector=new float[vec.dim];
     memcpy((void*)value_.vector_value_.vector, vec.vector, sizeof(float)*vec.dim);

@@ -98,7 +98,7 @@ RC OrderByPhysicalOperator::open(Trx *trx)
       values->push_back(value);
     }
     
-    tuples_.push_back(std::move(values));
+    tuples_.push_back(values);
     total_tuple_count_++;
     
     // If batch is full, sort and dump to file
@@ -471,7 +471,7 @@ RC OrderByPhysicalOperator::load_next_batch()
       tuple_values->push_back(value);
     }
     
-    tuples_.push_back(std::move(tuple_values));
+    tuples_.push_back(tuple_values);
   }
   
   ifs.close();
