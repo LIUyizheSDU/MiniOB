@@ -155,6 +155,11 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
         MATCH
         AGAINST
         VIEW
+        STRING_TO_VECTOR
+        VECTOR_TO_STRING
+        DISTANCE
+        LIMIT
+
         
 
 /** union 中定义各种数据类型，真实生成的代码也是union类型，所以不能有非POD类型的数据 **/
@@ -208,6 +213,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %type <condition>           condition
 %type <value>               value
 %type <number>              number
+%type <number>              limit_num
 %type <cstring>             relation
 %type <cstring>             agg_name
 %type <comp>                comp_op
@@ -675,29 +681,23 @@ attr_list:
     ;
 
 insert_stmt:        /*insert   语句的语法解析树*/
-    INSERT INTO ID VALUES LBRACE value value_list RBRACE 
+    INSERT INTO ID VALUES LBRACE expression_list RBRACE 
     {
       $$ = new ParsedSqlNode(SCF_INSERT);
       $$->insertion.relation_name = $3;
-      if ($7 != nullptr) {
-        $$->insertion.values.swap(*$7);
-        delete $7;
+      if ($6!=nullptr) {
+        $$->insertion.expressions.swap(*$6);
       }
-      $$->insertion.values.emplace_back(*$6);
-      reverse($$->insertion.values.begin(), $$->insertion.values.end());
       delete $6;
     }
-    | INSERT INTO ID LBRACE attr_list RBRACE VALUES LBRACE value value_list RBRACE 
+    | INSERT INTO ID LBRACE attr_list RBRACE VALUES LBRACE expression_list RBRACE 
     {
       $$ = new ParsedSqlNode(SCF_INSERT);
       $$->insertion.relation_name = $3;
-      if ($10 != nullptr) {
-        $$->insertion.values.swap(*$10);
-        delete $10;
+      if ($9 != nullptr) {
+        $$->insertion.expressions.swap(*$9);
+        delete $9;
       }
-      $$->insertion.values.emplace_back(*$9);
-      reverse($$->insertion.values.begin(), $$->insertion.values.end());
-      delete $9;
 
       $$->insertion.attr_names.swap(*$5);
       delete $5;
@@ -788,7 +788,7 @@ update_stmt:      /*  update 语句的语法解析树*/
 
 
 select_stmt:        /*  select 语句的语法解析树*/
-        SELECT expression_list FROM alias_rel_list join_list COMMA alias_rel_list where group_by having_list order_by_list
+        SELECT expression_list FROM alias_rel_list join_list COMMA alias_rel_list where group_by having_list order_by_list limit_num
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -839,8 +839,9 @@ select_stmt:        /*  select 语句的语法解析树*/
         $$->selection.order_by.swap(*$11);
         delete $11;
       }
+      $$->selection.limit = $12;
     }
-    | SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list
+    | SELECT expression_list FROM alias_rel_list join_list where group_by having_list order_by_list limit_num
     {
       $$ = new ParsedSqlNode(SCF_SELECT);
       if ($2 != nullptr) {
@@ -882,6 +883,7 @@ select_stmt:        /*  select 语句的语法解析树*/
         $$->selection.order_by.swap(*$9);
         delete $9;
       }
+      $$ -> selection.limit = $10;
     }
     | SELECT expression_list {
       $$ = new ParsedSqlNode(SCF_SELECT_EXPR);
@@ -892,6 +894,14 @@ select_stmt:        /*  select 语句的语法解析树*/
     }
     ;
 
+limit_num:
+    /*empty*/
+    {
+      $$ = (int)-1;
+    }
+    | LIMIT number {
+      $$=(int)$2;
+    }
 
 union_stmt:
       select_stmt union_op select_stmt 
@@ -1005,6 +1015,21 @@ expression:
       $$ = new MatchExpr(std::unique_ptr<Expression>($3),*$7);
       $$->set_name(token_name(sql_string, &@$));
       delete $7;
+    }
+    | STRING_TO_VECTOR LBRACE expression RBRACE {
+      $$ = new Str2VecExpr(std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
+    }
+    | VECTOR_TO_STRING LBRACE expression RBRACE {
+      $$ = new Vec2StrExpr(std::unique_ptr<Expression>($3));
+      $$->set_name(token_name(sql_string, &@$));
+    }
+    | DISTANCE LBRACE expression COMMA expression COMMA expression RBRACE {
+      $$ = new DistanceExpr(
+            std::unique_ptr<Expression>($3),
+            std::unique_ptr<Expression>($5),
+            std::unique_ptr<Expression>($7));
+      $$->set_name(token_name(sql_string, &@$));
     }
     | expression '+' expression {
       $$ = create_arithmetic_expression(ArithmeticExpr::Type::ADD, $1, $3, sql_string, &@$);

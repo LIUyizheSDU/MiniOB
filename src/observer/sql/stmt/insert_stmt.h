@@ -32,6 +32,7 @@ public:
   InsertStmt() = default;
   InsertStmt(Table *table, const Value *values, int value_amount, vector<string> &attr_names);
 
+
   StmtType type() const override { return StmtType::INSERT; }
 
 public:

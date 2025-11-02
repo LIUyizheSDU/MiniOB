@@ -113,6 +113,7 @@ struct SelectSqlNode
   vector<unique_ptr<Expression>> group_by;     ///< group by clause
   vector<ConditionSqlNode>       having;       ///< having clause
   vector<pair<unique_ptr<Expression>, bool>> order_by;     ///< order by clause
+  int limit = -1;
 };
 
 
@@ -144,6 +145,7 @@ struct InsertSqlNode
   string        relation_name;  ///< Relation to insert into
   vector<string> attr_names;
   vector<Value> values;         ///< 要插入的值
+  vector<unique_ptr<Expression>> expressions;
 };
 
 /**

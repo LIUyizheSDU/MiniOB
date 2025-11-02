@@ -11,15 +11,17 @@ See the Mulan PSL v2 for more details. */
 //
 // Created by WangYunlai on 2023/06/28.
 //
-
+#include <vector>
+#include <sstream>
+#include <limits>
 #include "common/value.h"
-
 #include "common/lang/comparator.h"
 #include "common/lang/exception.h"
 #include "common/lang/sstream.h"
 #include "common/lang/string.h"
 #include "common/log/log.h"
 #include "common/type/date_type.h"
+
 extern bool check_date_format(const string &data);
 int date_to_int(const string &data)
 {
@@ -52,7 +54,15 @@ Value::Value(const Value &other)
     case AttrType::CHARS: {
       set_string_from_other(other);
     } break;
-
+    case AttrType::VECTORS: {
+      const VectorData &src = other.value_.vector_value_;
+      float *buf = nullptr;
+      if (own_data_ && src.vector && src.dim) {
+        buf = new float[src.dim];
+        memcpy(buf, src.vector, sizeof(float)*src.dim);
+      }
+      value_.vector_value_ = VectorData{src.offset, src.dim, buf};
+    } break;
     default: {
       this->value_ = other.value_;
     } break;
@@ -66,6 +76,7 @@ Value::Value(Value &&other)
   this->own_data_  = other.own_data_;
   this->value_     = other.value_;
   other.own_data_  = false;
+  other.value_.vector_value_.vector = nullptr;
   other.length_    = 0;
 }
 
@@ -82,7 +93,10 @@ Value &Value::operator=(const Value &other)
     case AttrType::CHARS: {
       set_string_from_other(other);
     } break;
-
+    case AttrType::VECTORS: {
+      this->set_vector(other.get_vector(), false);
+      // this->own_data_ = true;////////////////////////////////////////
+    }
     default: {
       this->value_ = other.value_;
     } break;
@@ -101,6 +115,7 @@ Value &Value::operator=(Value &&other)
   this->own_data_  = other.own_data_;
   this->value_     = other.value_;
   other.own_data_  = false;
+  other.value_.vector_value_.vector = nullptr;
   other.length_    = 0;
   return *this;
 }
@@ -113,6 +128,9 @@ void Value::reset()
         delete[] value_.pointer_value_;
         value_.pointer_value_ = nullptr;
       }
+      break;
+    case AttrType::VECTORS:
+      delete_vector_if_own(*this);
       break;
     default: break;
   }
@@ -396,4 +414,91 @@ bool Value::get_boolean() const
     }
   }
   return false;
+}
+
+VectorData Value::get_vector() const
+{
+  if (attr_type_ != AttrType::VECTORS) {
+    LOG_WARN("try to get vector from non-vector value, type=%d", static_cast<int>(attr_type_));
+    return VectorData{0, 0, nullptr};
+  }
+  return value_.vector_value_;
+}
+
+/* ----------------  vector  ---------------- */
+void Value::delete_vector_if_own(Value &v)
+{
+  if (v.attr_type_ == AttrType::VECTORS && v.own_data_ &&
+      v.value_.vector_value_.vector != nullptr) {
+    delete[] v.value_.vector_value_.vector;
+    v.value_.vector_value_.vector = nullptr;
+  }
+}
+
+void Value::set_vector(const VectorData &vec, bool own)
+{
+  reset();                       // 先把自己清掉，防止旧内存泄漏
+  attr_type_               = AttrType::VECTORS;
+  length_                  = VectorData::field_size;
+  own_data_                = true;
+  value_.vector_value_.dim   = vec.dim;
+  value_.vector_value_.offset= vec.offset;
+  if(own) {
+    value_.vector_value_.vector= vec.vector;
+    const_cast<VectorData&>(vec).vector = nullptr; // 转移所有权
+  } else if (vec.vector != nullptr && vec.dim > 0) {
+    value_.vector_value_.vector=new float[vec.dim];
+    memcpy((void*)value_.vector_value_.vector, vec.vector, sizeof(float)*vec.dim);
+  }
+  
+}
+
+void Value::set_vector(const char *json)
+{
+    reset();
+    if (!json || *json != '[') {
+        set_null();
+        return;
+    }
+
+    std::vector<float> tmp;
+    const char *p = json + 1;          // 跳过 '['
+    while (1) {
+        char *end = nullptr;
+        float v = std::strtof(p, &end);
+
+        /* 关键：strtof 失败时 end == p */
+        if (end == p) {
+            set_null();
+            return;
+        }
+
+        tmp.push_back(v);
+        p = end;
+
+        /* 跳过空白 */
+        while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r') ++p;
+
+        if (*p == ']') break;        // 正常结束
+        if (*p != ',') {               // 非法字符
+            set_null();
+            return;
+        }
+        ++p;                           // 跳过 ','
+    }
+
+    if (tmp.empty()) {
+        set_null();
+        return;
+    }
+
+    float *buf = new float[tmp.size()];
+    memcpy(buf, tmp.data(), sizeof(float) * tmp.size());
+
+    attr_type_                 = AttrType::VECTORS;
+    length_                    = VectorData::field_size;
+    own_data_                  = true;
+    value_.vector_value_.dim   = tmp.size();
+    value_.vector_value_.offset= 0;
+    value_.vector_value_.vector= buf;
 }

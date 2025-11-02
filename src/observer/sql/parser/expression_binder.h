@@ -84,6 +84,11 @@ private:
       unique_ptr<Expression> &subquery_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_value_list_expression(unique_ptr<Expression> &value_list_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
   RC bind_alias_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_s2v_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_v2s_expression(unique_ptr<Expression> &alias_expr, vector<unique_ptr<Expression>> &bound_expressions,Db* db);
+  RC bind_distance_expression(std::unique_ptr<Expression> &expr,
+                               std::vector<std::unique_ptr<Expression>> &bound_expressions,
+                               Db *db);
 private:
   BinderContext &context_;
 };

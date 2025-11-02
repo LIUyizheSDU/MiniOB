@@ -1074,3 +1074,139 @@ string DateFormatExpr::process_format(int date, const string &format) const
 
   return ret;
 }
+
+RC DistanceExpr::get_value(const Tuple &tuple, Value &value) const
+{
+  Value v1, v2, vm;
+  RC rc = left_->get_value(tuple, v1);
+  if (rc != RC::SUCCESS) return rc;
+  rc = right_->get_value(tuple, v2);
+  if (rc != RC::SUCCESS) return rc;
+  rc = metric_->get_value(tuple, vm);
+  if (rc != RC::SUCCESS) return rc;
+
+  if (v1.attr_type() != AttrType::VECTORS || v2.attr_type() != AttrType::VECTORS) {
+    LOG_WARN("DISTANCE operands must be VECTOR");
+    return RC::INVALID_ARGUMENT;
+  }
+  if (vm.attr_type() != AttrType::CHARS) {
+    LOG_WARN("DISTANCE metric must be string");
+    return RC::INVALID_ARGUMENT;
+  }
+
+  const VectorData &vd1 = v1.get_vector();
+  const VectorData &vd2 = v2.get_vector();
+  if (vd1.dim != vd2.dim || vd1.vector == nullptr || vd2.vector == nullptr) {
+    LOG_WARN("VECTOR dimension mismatch or null");
+    return RC::INVALID_ARGUMENT;
+  }
+
+  /* 解析 metric */
+  string ms = vm.get_string();
+  Metric m;
+  if (ms == "EUCLIDEAN" || ms == "L2")        m = Metric::EUCLIDEAN;
+  else if (ms == "COSINE")                   m = Metric::COSINE;
+  else if (ms == "DOT" || ms == "INNER")     m = Metric::DOT;
+  else {
+    LOG_WARN("unknown metric: %s", ms.c_str());
+    return RC::INVALID_ARGUMENT;
+  }
+
+  float dist = compute(vd1.vector, vd2.vector, vd1.dim, m);
+  LOG_INFO("computed distance: %.12f", dist);
+  value.set_float(dist);
+  return RC::SUCCESS;
+}
+
+float DistanceExpr::compute(const float *a, const float *b, size_t dim, Metric m)
+{
+  double dot = 0.0, norm_a = 0.0, norm_b = 0.0;
+  for (size_t i = 0; i < dim; ++i) {
+    dot    += a[i] * b[i];
+    norm_a += a[i] * a[i];
+    norm_b += b[i] * b[i];
+  }
+  switch (m) {
+    case Metric::DOT:
+      return static_cast<float>(dot);
+    case Metric::EUCLIDEAN: {
+      double sum = 0.0;
+      for (size_t i = 0; i < dim; ++i) {
+        double d = a[i] - b[i];
+        sum += d * d;
+      }
+      return static_cast<float>(std::sqrt(sum));
+    }
+    case Metric::COSINE: {
+      double denom = std::sqrt(norm_a) * std::sqrt(norm_b);
+      LOG_INFO("dot=%f, norm_a=%f, norm_b=%f, denom=%f", dot, norm_a, norm_b, denom);
+      if (denom < 1e-12) return 1.0f;   // 零向量定义为 1
+      double cosine = 1.0 - dot / denom;
+      LOG_INFO("cosine(double) = %.12f", cosine);
+      float  cosine_f = static_cast<float>(cosine);
+      LOG_INFO("cosine(float)  = %.12f", cosine_f);
+      return static_cast<float>(cosine_f);
+    }
+  }
+  return 0.0f;
+}
+
+RC DistanceExpr::try_get_value(Value &value) const
+{
+  /* 1. 先把三个子表达式都尝试常量折叠 */
+  Value v1, v2, vm;
+  RC rc = left_->try_get_value(v1);
+  if (rc != RC::SUCCESS) return rc;   // 左操作数不是常量
+  rc = right_->try_get_value(v2);
+  if (rc != RC::SUCCESS) return rc;   // 右操作数不是常量
+  rc = metric_->try_get_value(vm);
+  if (rc != RC::SUCCESS) return rc;   // 度量不是常量
+
+  /* 2. 类型检查 */
+  if (v1.attr_type() != AttrType::VECTORS ||
+      v2.attr_type() != AttrType::VECTORS ||
+      vm.attr_type() != AttrType::CHARS) {
+    return RC::INVALID_ARGUMENT;
+  }
+
+  /* 3. 解析 metric */
+  const VectorData &vd1 = v1.get_vector();
+  const VectorData &vd2 = v2.get_vector();
+  if (vd1.dim != vd2.dim || vd1.vector == nullptr || vd2.vector == nullptr)
+    return RC::INVALID_ARGUMENT;
+
+  string ms = vm.get_string();
+  Metric m;
+  if (ms == "EUCLIDEAN" || ms == "L2")        m = Metric::EUCLIDEAN;
+  else if (ms == "COSINE")                    m = Metric::COSINE;
+  else if (ms == "DOT" || ms == "INNER")      m = Metric::DOT;
+  else return RC::INVALID_ARGUMENT;
+
+  /* 4. 计算并返回常量值 */
+  float dist = compute(vd1.vector, vd2.vector, vd1.dim, m);
+  LOG_INFO("computed distance: %.12f", dist);
+  value.set_float(dist);
+  return RC::SUCCESS;
+}
+
+unique_ptr<Expression> create_distance_expression(
+    unique_ptr<Expression> left,
+    unique_ptr<Expression> right,
+    unique_ptr<Expression> metric)
+{
+  return make_unique<DistanceExpr>(std::move(left), std::move(right), std::move(metric));
+}
+
+// DistanceExpr::DistanceExpr(std::unique_ptr<Expression> left,
+//                            std::unique_ptr<Expression> right,
+//                            std::unique_ptr<Expression> metric)
+//   : left_(std::move(left)), right_(std::move(right)), metric_(std::move(metric))
+// {}
+
+/* copy 也要搬 unique_ptr */
+std::unique_ptr<Expression> DistanceExpr::copy() const
+{
+  return std::make_unique<DistanceExpr>(left_->copy(),
+                                        right_->copy(),
+                                        metric_->copy());
+}

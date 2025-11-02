@@ -57,8 +57,10 @@ enum class ExprType
   LENGTH,
   MATCH,
   ROUND,
-  DATE_FORMAT
-
+  Str2Vec,
+  Vec2Str,
+  DATE_FORMAT,
+  DISTANCE
 };
 
 /**
@@ -1009,4 +1011,151 @@ private:
   unique_ptr<Expression> child_;
   Value                 query;
   FullTextIndex* index_ = nullptr;
+};
+
+
+class Str2VecExpr : public Expression
+{
+public:
+  Str2VecExpr(unique_ptr<Expression> child) : child_(std::move(child)) {}
+  virtual ~Str2VecExpr() = default;
+
+  ExprType type() const override { return ExprType::Str2Vec;}
+
+  AttrType value_type() const override { return AttrType::VECTORS; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<Str2VecExpr>(child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    child_->get_value(tuple, value);
+    // if(value.attr_type() == AttrType::VECTORS) {
+    //   return RC::SUCCESS;
+    // }
+    if (value.attr_type() != AttrType::CHARS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    Value tmp = value;
+    Value::cast_to(tmp, AttrType::VECTORS,value);
+    return RC::SUCCESS;
+  }
+
+  unique_ptr<Expression> &child() { return child_; }
+
+  RC try_get_value(Value &value) const override
+  {
+    child_->try_get_value(value);
+    // if(value.attr_type() == AttrType::VECTORS) {
+    //   return RC::SUCCESS;
+    // }
+    if (value.attr_type() != AttrType::CHARS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    Value tmp = value;
+    Value::cast_to(tmp, AttrType::VECTORS,value);
+    return RC::SUCCESS;
+  }
+
+private:
+  unique_ptr<Expression> child_;
+};
+
+
+class Vec2StrExpr : public Expression
+{
+public:
+  Vec2StrExpr(unique_ptr<Expression> child) : child_(std::move(child)) {}
+  virtual ~Vec2StrExpr() = default;
+
+  ExprType type() const override { return ExprType::Vec2Str; }
+
+  AttrType value_type() const override { return AttrType::CHARS; }
+
+  unique_ptr<Expression> copy() const override
+  {
+    auto ptr = make_unique<Vec2StrExpr>(child_->copy());
+    ptr->set_name(name());
+    return ptr;
+  }
+
+  RC get_value(const Tuple &tuple, Value &value) const override
+  {
+    child_->get_value(tuple, value);
+    
+    if (value.attr_type() != AttrType::VECTORS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    
+    string str_value;
+    str_value = value.to_string();
+    value.set_string(str_value.c_str());
+    return RC::SUCCESS;
+  }
+
+  unique_ptr<Expression> &child() { return child_; }
+
+  RC try_get_value(Value &value) const override
+  {
+    child_->try_get_value(value);
+    
+    if (value.attr_type() != AttrType::VECTORS) {
+      return RC::INVALID_ARGUMENT;
+    }
+    
+    string str_value;
+    str_value = value.to_string();
+    value.set_string(str_value.c_str());
+    return RC::SUCCESS;
+  }
+
+private:
+  unique_ptr<Expression> child_;
+};
+
+class DistanceExpr : public Expression
+{
+public:
+  enum class Metric { EUCLIDEAN, COSINE, DOT };
+
+  // DistanceExpr(std::unique_ptr<Expression> left,
+  //              std::unique_ptr<Expression> right,
+  //              std::unique_ptr<Expression> metric)
+  //   : left_(std::move(left)), right_(std::move(right)), metric_(std::move(metric))
+  // {}
+  DistanceExpr(std::unique_ptr<Expression> left,
+                           std::unique_ptr<Expression> right,
+                           std::unique_ptr<Expression> metric)
+  : left_(std::move(left)), right_(std::move(right)), metric_(std::move(metric))
+{}
+  ExprType type() const override { return ExprType::DISTANCE; }
+
+  AttrType value_type() const override { return AttrType::FLOATS; }
+
+  std::unique_ptr<Expression> copy() const override;
+  // {
+  //   auto ptr = std::make_unique<DistanceExpr>(left_->copy(), right_->copy(), metric_->copy());
+  //   ptr->set_name(name());
+  //   return ptr;
+  // }
+
+  RC get_value(const Tuple &tuple, Value &value) const override;
+
+  RC try_get_value(Value &value) const override;
+
+  std::unique_ptr<Expression> &left()  { return left_;  }
+  std::unique_ptr<Expression> &right() { return right_; }
+  std::unique_ptr<Expression> &metric() { return metric_; }
+
+private:
+  std::unique_ptr<Expression> left_;
+  std::unique_ptr<Expression> right_;
+  std::unique_ptr<Expression> metric_;   // 常量字符串 'COSINE'|'EUCLIDEAN'|'DOT'
+
+  /* 计算距离 */
+  static float compute(const float *a, const float *b, size_t dim, Metric m);
 };
